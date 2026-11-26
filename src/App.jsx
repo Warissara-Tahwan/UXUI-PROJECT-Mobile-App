@@ -2,10 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import "./App.css";
 
 const STORAGE_KEY = "lalah-assessments-v1";
+const NRS_STORAGE_KEY = "lalah-nrs-records-v1";
 const pages = [
   { id: "dashboard", label: "ภาพรวม" },
   { id: "monitoring", label: "ตรวจท่าทาง" },
-  { id: "assessment", label: "บันทึก NDI" },
+  { id: "assessment", label: "แบบประเมิน" },
   { id: "result", label: "ผลล่าสุด" },
   { id: "history", label: "ประวัติ" },
   { id: "profile", label: "บัญชีผู้ใช้" },
@@ -142,9 +143,19 @@ function readRecords() {
   }
 }
 
+function readNrsRecords() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(NRS_STORAGE_KEY) || "[]");
+    return Array.isArray(stored) ? stored : [];
+  } catch {
+    return [];
+  }
+}
+
 function App() {
   const [page, setPage] = useState("dashboard");
   const [records, setRecords] = useState(readRecords);
+  const [nrsRecords, setNrsRecords] = useState(readNrsRecords);
   const [notice, setNotice] = useState("");
 
   function saveRecord(values) {
@@ -158,6 +169,24 @@ function App() {
       setNotice("บันทึกในเบราว์เซอร์ไม่ได้ กรุณาตรวจสอบพื้นที่จัดเก็บ");
     }
     setPage("result");
+  }
+
+  function saveNrsRecord(score) {
+    const record = {
+      id: `nrs-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      nrs: score,
+    };
+    const next = [record, ...nrsRecords];
+    try {
+      localStorage.setItem(NRS_STORAGE_KEY, JSON.stringify(next));
+      setNrsRecords(next);
+      setNotice("บันทึกคะแนน NRS แยกจาก NDI แล้ว");
+      return true;
+    } catch {
+      setNotice("บันทึกคะแนน NRS ไม่สำเร็จ กรุณาตรวจสอบพื้นที่จัดเก็บ");
+      return false;
+    }
   }
 
   useEffect(() => {
@@ -188,9 +217,9 @@ function App() {
       <main className="main">
         {page === "dashboard" && <Dashboard records={records} onNavigate={setPage} />}
         {page === "monitoring" && <Monitoring onSave={saveRecord} />}
-        {page === "assessment" && <Assessment onSave={saveRecord} />}
+        {page === "assessment" && <Assessment onSave={saveRecord} onSaveNrs={saveNrsRecord} />}
         {page === "result" && <Results record={records[0]} onNavigate={setPage} />}
-        {page === "history" && <History records={records} />}
+        {page === "history" && <History records={records} nrsRecords={nrsRecords} />}
         {page === "profile" && <Profile recordsCount={records.length} />}
       </main>
     </div>
@@ -198,15 +227,15 @@ function App() {
 }
 
 function Dashboard({ records, onNavigate }) {
-  const latest = records[0];
   const latestCva = records.find((record) => record.cva !== null && record.cva !== undefined);
   const latestHta = records.find((record) => record.hta !== null && record.hta !== undefined);
   const latestNdi = records.find((record) => record.ndi !== null && record.ndi !== undefined);
+  const ndiHistory = records.filter((record) => record.ndi !== null && record.ndi !== undefined).slice(0, 7).reverse();
   const stats = [
-    { title: "การบันทึกล่าสุด", value: latest ? formatDate(latest.createdAt) : "ยังไม่มี", detail: "วันที่ทำรายการ" },
+    { title: "ระดับความเสี่ยง", value: latestNdi ? getNdiInterpretation(latestNdi.ndi) : "รอประเมิน", detail: latestNdi ? "อ้างอิงผล NDI ล่าสุด" : "ยังไม่มีข้อมูล" },
     { title: "CVA ล่าสุด", value: formatAngle(latestCva?.cva), detail: "องศา" },
     { title: "HTA ล่าสุด", value: formatAngle(latestHta?.hta), detail: "องศา" },
-    { title: "NDI ล่าสุด", value: latestNdi?.ndi ?? "--", detail: "คะแนนจาก 50" },
+    { title: "NDI ล่าสุด", value: latestNdi?.ndi ?? "--", detail: "คะแนน" },
   ];
 
   return (
@@ -220,31 +249,72 @@ function Dashboard({ records, onNavigate }) {
         {stats.map((item) => (
           <article className="stat-card" key={item.title}>
             <div className="stat-title">{item.title}</div>
-            <strong>{item.value}</strong>
+            <strong className={item.title === "ระดับความเสี่ยง" ? "dashboard-risk-value" : undefined}>{item.value}</strong>
             <small>{item.detail}</small>
           </article>
         ))}
       </section>
       <section className="dashboard-grid">
         <div className="panel trend-panel">
-          <h2>เริ่มต้นใช้งาน</h2>
-          <p className="panel-copy">เปิดกล้องเพื่อดูภาพตัวอย่าง แล้วกรอกค่าที่วัดได้ หรือบันทึกคะแนน NDI ที่ประเมินไว้แล้ว</p>
-          <div className="action-row">
-            <button className="button-primary" onClick={() => onNavigate("monitoring")}>ตรวจท่าทางและบันทึกค่า</button>
-            <button className="button-outline" onClick={() => onNavigate("assessment")}>บันทึกคะแนน NDI</button>
-          </div>
+          <h2>แนวโน้มรายสัปดาห์</h2>
+          {ndiHistory.length > 0 ? <NdiTrendChart records={ndiHistory} /> : <div className="chart-placeholder" aria-label="ยังไม่มีข้อมูลแนวโน้ม" />}
+          <small>{ndiHistory.length > 0 ? "คะแนน NDI จากรายการล่าสุด" : "กราฟจะแสดงเมื่อมีข้อมูล"}</small>
         </div>
         <div className="panel quick-panel">
-          <h2>ข้อมูลของคุณ</h2>
-          <p className="panel-copy">มีรายการบันทึกแล้ว {records.length} รายการ</p>
-          <button className="button-outline" onClick={() => onNavigate("history")}>ดูประวัติทั้งหมด</button>
+          <h2>เริ่มต้นใช้งาน</h2>
+          <button className="button-primary" onClick={() => onNavigate("monitoring")}>เริ่มตรวจท่าทางคอ</button>
+          <button className="button-outline" onClick={() => onNavigate("assessment")}>ทำแบบประเมิน NDI</button>
+          <small>บันทึกผลการประเมินและติดตามย้อนหลังได้</small>
         </div>
       </section>
       <section className="panel history-panel">
         <div className="section-heading"><h2>ประวัติล่าสุด</h2><button className="text-button" onClick={() => onNavigate("history")}>ดูทั้งหมด</button></div>
-        {records.length ? <RecordTable records={records.slice(0, 5)} /> : <p className="empty-text">ยังไม่มีข้อมูล เริ่มบันทึกจากปุ่มด้านบนได้เลย</p>}
+        {records.length ? <DashboardHistoryTable records={records.slice(0, 5)} /> : <><div className="table-wrap"><div className="dashboard-history-head"><span>วันที่ / เวลา</span><span>CVA</span><span>HTA</span><span>NDI</span><span>ระดับความเสี่ยง</span></div></div><p className="empty-text">ยังไม่มีข้อมูล</p></>}
       </section>
     </>
+  );
+}
+
+function NdiTrendChart({ records }) {
+  const width = 760;
+  const height = 190;
+  const points = records.map((record, index) => {
+    const x = records.length === 1 ? width / 2 : 24 + index * (width - 48) / (records.length - 1);
+    const score = Math.max(0, Math.min(50, Number(record.ndi) || 0));
+    const y = height - 20 - score / 50 * (height - 40);
+    return `${x},${y}`;
+  }).join(" ");
+
+  return (
+    <div className="trend-chart-wrap">
+      <svg className="trend-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="กราฟแนวโน้มคะแนน NDI">
+        {[0, 1, 2, 3, 4].map((line) => <line key={line} x1="24" x2={width - 24} y1={20 + line * (height - 40) / 4} y2={20 + line * (height - 40) / 4} />)}
+        <polyline points={points} />
+        {points.split(" ").map((point, index) => {
+          const [cx, cy] = point.split(",");
+          return <circle key={records[index].id} cx={cx} cy={cy} r="5" />;
+        })}
+      </svg>
+    </div>
+  );
+}
+
+function DashboardHistoryTable({ records }) {
+  return (
+    <div className="table-wrap">
+      <table className="record-table dashboard-record-table">
+        <thead><tr><th>วันที่ / เวลา</th><th>CVA</th><th>HTA</th><th>NDI</th><th>ระดับความเสี่ยง</th></tr></thead>
+        <tbody>{records.map((record) => (
+          <tr key={record.id}>
+            <td>{formatDate(record.createdAt, true)}</td>
+            <td>{formatAngle(record.cva)}</td>
+            <td>{formatAngle(record.hta)}</td>
+            <td>{record.ndi ?? "--"}</td>
+            <td>{record.ndi === null || record.ndi === undefined ? "--" : getNdiInterpretation(record.ndi)}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
   );
 }
 
@@ -316,7 +386,10 @@ function Monitoring({ onSave }) {
   );
 }
 
-function Assessment({ onSave }) {
+function Assessment({ onSave, onSaveNrs }) {
+  const [nrsScore, setNrsScore] = useState(null);
+  const [nrsSaved, setNrsSaved] = useState(false);
+  const [nrsError, setNrsError] = useState("");
   const [answers, setAnswers] = useState(Array(ndiQuestions.length).fill(null));
   const [error, setError] = useState("");
   const answeredCount = answers.filter((answer) => answer !== null).length;
@@ -325,6 +398,16 @@ function Assessment({ onSave }) {
   function chooseAnswer(questionIndex, score) {
     setAnswers((current) => current.map((answer, index) => index === questionIndex ? score : answer));
     setError("");
+  }
+
+  function saveNrs() {
+    if (nrsScore === null) {
+      setNrsError("กรุณาเลือกระดับความปวด NRS ก่อนบันทึก");
+      return;
+    }
+    const saved = onSaveNrs(nrsScore);
+    setNrsSaved(saved);
+    setNrsError(saved ? "" : "บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง");
   }
 
   function submit(event) {
@@ -339,6 +422,48 @@ function Assessment({ onSave }) {
   return (
     <PagePanel eyebrow="NDI" title="แบบประเมินความบกพร่องของคอ (NDI)" description="เลือกคำตอบที่ตรงกับอาการของท่านมากที่สุดในขณะนี้ ข้อละ 1 คำตอบ">
       <form className="ndi-form" onSubmit={submit}>
+        <section className="nrs-card" aria-labelledby="nrs-title">
+          <div className="nrs-heading">
+            <div>
+              <div className="eyebrow">PAIN RATING</div>
+              <h2 id="nrs-title">ประเมินระดับความปวด (NRS)</h2>
+              <p>เลือกระดับความปวดคอของคุณในขณะนี้ ตั้งแต่ 0–10 คะแนน</p>
+            </div>
+            <div className="nrs-current">
+              <strong>{nrsScore === null ? "--" : nrsScore}</strong>
+              <span>/ 10</span>
+            </div>
+          </div>
+          <div className="nrs-scale" role="group" aria-label="เลือกระดับความปวด 0 ถึง 10">
+            {Array.from({ length: 11 }, (_, score) => (
+              <button
+                type="button"
+                key={score}
+                className={`nrs-option${nrsScore === score ? " selected" : ""}`}
+                aria-pressed={nrsScore === score}
+                onClick={() => { setNrsScore(score); setNrsSaved(false); setNrsError(""); }}
+              >
+                {score}
+              </button>
+            ))}
+          </div>
+          <div className="nrs-labels">
+            <span>0 = ไม่ปวดเลย</span>
+            <span>10 = ปวดมากที่สุด</span>
+          </div>
+          <div className="nrs-actions">
+            <button type="button" className="button-primary" onClick={saveNrs}>บันทึกคะแนน NRS</button>
+            {nrsSaved && <span className="nrs-saved" role="status">บันทึก NRS แยกเรียบร้อยแล้ว</span>}
+          </div>
+          {nrsError && <p className="form-error" role="alert">{nrsError}</p>}
+          <p className="nrs-separation">คะแนน NRS จะถูกจัดเก็บแยกจากแบบประเมิน NDI และไม่นำมารวมคะแนนกัน</p>
+        </section>
+
+        <div className="ndi-section-heading">
+          <div className="eyebrow">NDI ASSESSMENT</div>
+          <h2>แบบประเมินความบกพร่องของคอ (NDI)</h2>
+          <p>ตอบคำถามทั้ง 10 ข้อ โดยเลือกคำตอบที่ตรงกับอาการของคุณมากที่สุด</p>
+        </div>
         <div className="ndi-progress" aria-live="polite">
           <div><strong>ตอบแล้ว {answeredCount} / {ndiQuestions.length} ข้อ</strong><span>คะแนนขณะนี้ {totalScore} / 50</span></div>
           <div className="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax={ndiQuestions.length} aria-valuenow={answeredCount}>
@@ -392,8 +517,32 @@ function Results({ record, onNavigate }) {
   );
 }
 
-function History({ records }) {
-  return <PagePanel eyebrow="HISTORY" title="ประวัติการบันทึก" description="ข้อมูลจัดเก็บไว้ในเบราว์เซอร์และอุปกรณ์นี้เท่านั้น">{records.length ? <RecordTable records={records} /> : <p className="empty-text">ยังไม่มีข้อมูล เริ่มบันทึกจากเมนูตรวจท่าทางหรือบันทึก NDI</p>}</PagePanel>;
+function History({ records, nrsRecords }) {
+  return (
+    <PagePanel eyebrow="HISTORY" title="ประวัติการบันทึก" description="ข้อมูลจัดเก็บแยกตามประเภทไว้ในเบราว์เซอร์และอุปกรณ์นี้เท่านั้น">
+      <section className="history-section">
+        <h2>ประวัติผลการประเมิน NDI และค่ามุมท่าทาง</h2>
+        {records.length ? <RecordTable records={records} /> : <p className="empty-text">ยังไม่มีข้อมูล NDI หรือค่ามุม CVA/HTA</p>}
+      </section>
+      <section className="history-section">
+        <h2>ประวัติระดับความปวด (NRS)</h2>
+        {nrsRecords.length ? (
+          <div className="table-wrap">
+            <table className="record-table">
+              <thead><tr><th>วันที่ / เวลา</th><th>คะแนน NRS</th><th>ระดับคะแนน</th></tr></thead>
+              <tbody>{nrsRecords.map((record) => (
+                <tr key={record.id}>
+                  <td>{formatDate(record.createdAt, true)}</td>
+                  <td><strong>{record.nrs} / 10</strong></td>
+                  <td>{record.nrs === 0 ? "ไม่ปวด" : record.nrs === 10 ? "ปวดมากที่สุด" : "คะแนนความปวดที่ประเมินด้วยตนเอง"}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        ) : <p className="empty-text">ยังไม่มีข้อมูล NRS</p>}
+      </section>
+    </PagePanel>
+  );
 }
 
 function Profile({ recordsCount }) {
