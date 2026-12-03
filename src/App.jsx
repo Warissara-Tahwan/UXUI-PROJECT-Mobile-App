@@ -1,15 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import "./App.css";
 
-const STORAGE_KEY = "lalah-assessments-v1";
-const NRS_STORAGE_KEY = "lalah-nrs-records-v1";
 const pages = [
-  { id: "dashboard", label: "ภาพรวม" },
-  { id: "monitoring", label: "ตรวจท่าทาง" },
-  { id: "assessment", label: "แบบประเมิน" },
-  { id: "result", label: "ผลล่าสุด" },
-  { id: "history", label: "ประวัติ" },
-  { id: "profile", label: "บัญชีผู้ใช้" },
+  { id: "dashboard", label: "หน้าหลัก", icon: "home" },
+  { id: "monitoring", label: "ติดตาม", icon: "activity" },
+  { id: "assessment", label: "แบบประเมิน", icon: "clipboard" },
+  { id: "profile", label: "โปรไฟล์", icon: "user" },
 ];
 
 const ndiQuestions = [
@@ -134,442 +130,128 @@ function getNdiInterpretation(score) {
   return "ความบกพร่องของคอระดับรุนแรง";
 }
 
-function readRecords() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(stored) ? stored : [];
-  } catch {
-    return [];
-  }
-}
-
-function readNrsRecords() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(NRS_STORAGE_KEY) || "[]");
-    return Array.isArray(stored) ? stored : [];
-  } catch {
-    return [];
-  }
-}
-
 function App() {
-  const [page, setPage] = useState("dashboard");
-  const [records, setRecords] = useState(readRecords);
-  const [nrsRecords, setNrsRecords] = useState(readNrsRecords);
-  const [notice, setNotice] = useState("");
-
-  function saveRecord(values) {
-    const record = { id: `${Date.now()}`, createdAt: new Date().toISOString(), ...values };
-    const next = [record, ...records];
-    setRecords(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      setNotice("บันทึกข้อมูลไว้ในเบราว์เซอร์นี้แล้ว");
-    } catch {
-      setNotice("บันทึกในเบราว์เซอร์ไม่ได้ กรุณาตรวจสอบพื้นที่จัดเก็บ");
-    }
-    setPage("result");
+  const [page, setPage] = useState("register");
+  const [userName, setUserName] = useState("");
+  const [nrsScore, setNrsScore] = useState(null);
+  const [nrsResult, setNrsResult] = useState(null);
+  const [answers, setAnswers] = useState(Array(ndiQuestions.length).fill(null));
+  const [questionStep, setQuestionStep] = useState(-1);
+  const [ndiResult, setNdiResult] = useState(null);
+  function startAssessment() {
+    setAnswers(Array(ndiQuestions.length).fill(null));
+    setQuestionStep(-1);
+    setNrsScore(null);
+    setNrsResult(null);
+    setNdiResult(null);
+    setPage("assessment");
   }
-
-  function saveNrsRecord(score) {
-    const record = {
-      id: `nrs-${Date.now()}`,
-      createdAt: new Date().toISOString(),
-      nrs: score,
-    };
-    const next = [record, ...nrsRecords];
-    try {
-      localStorage.setItem(NRS_STORAGE_KEY, JSON.stringify(next));
-      setNrsRecords(next);
-      setNotice("บันทึกคะแนน NRS แยกจาก NDI แล้ว");
-      return true;
-    } catch {
-      setNotice("บันทึกคะแนน NRS ไม่สำเร็จ กรุณาตรวจสอบพื้นที่จัดเก็บ");
-      return false;
-    }
-  }
-
-  useEffect(() => {
-    if (!notice) return undefined;
-    const timer = window.setTimeout(() => setNotice(""), 4000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
 
   return (
-    <div className="app">
-      <header className="header">
-        <a className="logo" href="#dashboard" onClick={() => setPage("dashboard")}>LALAH</a>
-        <nav className="header-nav" aria-label="เมนูหลัก">
-          {pages.map((item) => (
-            <button
-              key={item.id}
-              className={page === item.id ? "nav-active" : ""}
-              aria-current={page === item.id ? "page" : undefined}
-              onClick={() => setPage(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
+    <div className="app app-shell">
+      <header className="app-topbar">
+        <a className="app-brand" href="#home" onClick={(event) => { event.preventDefault(); if (userName) setPage("dashboard"); }} aria-label="Lalah หน้าหลัก">
+          <span className="brand-mark">L</span><span>Lalah</span>
+        </a>
+        <div className="demo-badge"><span /> โหมดทดลอง</div>
       </header>
 
-      {notice && <div className="notice" role="status">{notice}</div>}
-      <main className="main">
-        {page === "dashboard" && <Dashboard records={records} onNavigate={setPage} />}
-        {page === "monitoring" && <Monitoring onSave={saveRecord} />}
-        {page === "assessment" && <Assessment onSave={saveRecord} onSaveNrs={saveNrsRecord} />}
-        {page === "result" && <Results record={records[0]} onNavigate={setPage} />}
-        {page === "history" && <History records={records} nrsRecords={nrsRecords} />}
-        {page === "profile" && <Profile recordsCount={records.length} />}
+      <main className="app-main" key={page}>
+        {page === "register" && <RegisterPage onRegister={(name) => { setUserName(name); setPage("dashboard"); }} />}
+        {page === "dashboard" && <Dashboard userName={userName} nrsResult={nrsResult} ndiResult={ndiResult} onNavigate={setPage} onStartAssessment={startAssessment} />}
+        {page === "monitoring" && <MonitoringPage />}
+        {page === "assessment" && <AssessmentPage score={nrsScore} setScore={setNrsScore} saveNrs={(score) => setNrsResult({ score, createdAt: new Date().toISOString() })} answers={answers} setAnswers={setAnswers} step={questionStep} setStep={setQuestionStep} result={ndiResult} nrsResult={nrsResult} onFinish={(score) => setNdiResult({ score, createdAt: new Date().toISOString() })} onRestart={() => { setAnswers(Array(ndiQuestions.length).fill(null)); setQuestionStep(-1); setNrsScore(null); setNrsResult(null); setNdiResult(null); }} onHome={() => setPage("dashboard")} />}
+        {page === "profile" && <ProfilePage userName={userName} nrsResult={nrsResult} ndiResult={ndiResult} />}
+        {page === "expert" && <ExpertPage onBack={() => setPage("profile")} />}
       </main>
-    </div>
-  );
-}
 
-function Dashboard({ records, onNavigate }) {
-  const latestCva = records.find((record) => record.cva !== null && record.cva !== undefined);
-  const latestHta = records.find((record) => record.hta !== null && record.hta !== undefined);
-  const latestNdi = records.find((record) => record.ndi !== null && record.ndi !== undefined);
-  const ndiHistory = records.filter((record) => record.ndi !== null && record.ndi !== undefined).slice(0, 7).reverse();
-  const stats = [
-    { title: "ระดับความเสี่ยง", value: latestNdi ? getNdiInterpretation(latestNdi.ndi) : "รอประเมิน", detail: latestNdi ? "อ้างอิงผล NDI ล่าสุด" : "ยังไม่มีข้อมูล" },
-    { title: "CVA ล่าสุด", value: formatAngle(latestCva?.cva), detail: "องศา" },
-    { title: "HTA ล่าสุด", value: formatAngle(latestHta?.hta), detail: "องศา" },
-    { title: "NDI ล่าสุด", value: latestNdi?.ndi ?? "--", detail: "คะแนน" },
-  ];
-
-  return (
-    <>
-      <div className="page-heading">
-        <div className="eyebrow">LALAH</div>
-        <h1>แดชบอร์ดสุขภาพคอ</h1>
-        <p>บันทึกและติดตามค่าที่ประเมินด้วยตนเอง</p>
-      </div>
-      <section className="stats-grid" aria-label="ข้อมูลล่าสุด">
-        {stats.map((item) => (
-          <article className="stat-card" key={item.title}>
-            <div className="stat-title">{item.title}</div>
-            <strong className={item.title === "ระดับความเสี่ยง" ? "dashboard-risk-value" : undefined}>{item.value}</strong>
-            <small>{item.detail}</small>
-          </article>
+      {userName && <nav className="bottom-nav" aria-label="เมนูหลัก">
+        {pages.map((item) => (
+          <button key={item.id} className={`bottom-nav__item${page === item.id || (page === "expert" && item.id === "profile") ? " is-active" : ""}`} aria-current={page === item.id ? "page" : undefined} onClick={() => setPage(item.id)}>
+            <NavIcon name={item.icon} /><span>{item.label}</span>
+          </button>
         ))}
-      </section>
-      <section className="dashboard-grid">
-        <div className="panel trend-panel">
-          <h2>แนวโน้มรายสัปดาห์</h2>
-          {ndiHistory.length > 0 ? <NdiTrendChart records={ndiHistory} /> : <div className="chart-placeholder" aria-label="ยังไม่มีข้อมูลแนวโน้ม" />}
-          <small>{ndiHistory.length > 0 ? "คะแนน NDI จากรายการล่าสุด" : "กราฟจะแสดงเมื่อมีข้อมูล"}</small>
-        </div>
-        <div className="panel quick-panel">
-          <h2>เริ่มต้นใช้งาน</h2>
-          <button className="button-primary" onClick={() => onNavigate("monitoring")}>เริ่มตรวจท่าทางคอ</button>
-          <button className="button-outline" onClick={() => onNavigate("assessment")}>ทำแบบประเมิน NDI</button>
-          <small>บันทึกผลการประเมินและติดตามย้อนหลังได้</small>
-        </div>
-      </section>
-      <section className="panel history-panel">
-        <div className="section-heading"><h2>ประวัติล่าสุด</h2><button className="text-button" onClick={() => onNavigate("history")}>ดูทั้งหมด</button></div>
-        {records.length ? <DashboardHistoryTable records={records.slice(0, 5)} /> : <><div className="table-wrap"><div className="dashboard-history-head"><span>วันที่ / เวลา</span><span>CVA</span><span>HTA</span><span>NDI</span><span>ระดับความเสี่ยง</span></div></div><p className="empty-text">ยังไม่มีข้อมูล</p></>}
-      </section>
-    </>
-  );
-}
-
-function NdiTrendChart({ records }) {
-  const width = 760;
-  const height = 190;
-  const points = records.map((record, index) => {
-    const x = records.length === 1 ? width / 2 : 24 + index * (width - 48) / (records.length - 1);
-    const score = Math.max(0, Math.min(50, Number(record.ndi) || 0));
-    const y = height - 20 - score / 50 * (height - 40);
-    return `${x},${y}`;
-  }).join(" ");
-
-  return (
-    <div className="trend-chart-wrap">
-      <svg className="trend-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="กราฟแนวโน้มคะแนน NDI">
-        {[0, 1, 2, 3, 4].map((line) => <line key={line} x1="24" x2={width - 24} y1={20 + line * (height - 40) / 4} y2={20 + line * (height - 40) / 4} />)}
-        <polyline points={points} />
-        {points.split(" ").map((point, index) => {
-          const [cx, cy] = point.split(",");
-          return <circle key={records[index].id} cx={cx} cy={cy} r="5" />;
-        })}
-      </svg>
+      </nav>}
     </div>
   );
 }
 
-function DashboardHistoryTable({ records }) {
-  return (
-    <div className="table-wrap">
-      <table className="record-table dashboard-record-table">
-        <thead><tr><th>วันที่ / เวลา</th><th>CVA</th><th>HTA</th><th>NDI</th><th>ระดับความเสี่ยง</th></tr></thead>
-        <tbody>{records.map((record) => (
-          <tr key={record.id}>
-            <td>{formatDate(record.createdAt, true)}</td>
-            <td>{formatAngle(record.cva)}</td>
-            <td>{formatAngle(record.hta)}</td>
-            <td>{record.ndi ?? "--"}</td>
-            <td>{record.ndi === null || record.ndi === undefined ? "--" : getNdiInterpretation(record.ndi)}</td>
-          </tr>
-        ))}</tbody>
-      </table>
-    </div>
-  );
-}
-
-function Monitoring({ onSave }) {
-  const videoRef = useRef(null);
-  const streamRef = useRef(null);
-  const [cameraError, setCameraError] = useState("");
-  const [cameraOn, setCameraOn] = useState(false);
-  const [cva, setCva] = useState("");
-  const [hta, setHta] = useState("");
-  const [formError, setFormError] = useState("");
-
-  useEffect(() => () => streamRef.current?.getTracks().forEach((track) => track.stop()), []);
-
-  async function startCamera() {
-    setCameraError("");
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError("เบราว์เซอร์นี้ไม่รองรับกล้อง หรือกรุณาเปิดเว็บผ่าน HTTPS/localhost");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      streamRef.current = stream;
-      if (videoRef.current) videoRef.current.srcObject = stream;
-      setCameraOn(true);
-    } catch (error) {
-      setCameraError(error.name === "NotAllowedError" ? "ไม่ได้รับอนุญาตให้ใช้กล้อง กรุณาอนุญาตในตั้งค่าเบราว์เซอร์" : "เปิดกล้องไม่สำเร็จ กรุณาตรวจสอบว่ามีกล้องเชื่อมต่ออยู่");
-    }
-  }
-
-  function stopCamera() {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    if (videoRef.current) videoRef.current.srcObject = null;
-    setCameraOn(false);
-  }
-
+function RegisterPage({ onRegister }) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [error, setError] = useState("");
   function submit(event) {
     event.preventDefault();
-    if (cva === "" && hta === "") {
-      setFormError("กรอกค่า CVA หรือ HTA อย่างน้อยหนึ่งค่า");
-      return;
-    }
-    setFormError("");
-    onSave({ cva: cva === "" ? null : Number(cva), hta: hta === "" ? null : Number(hta) });
-    stopCamera();
+    if (password !== confirmation) { setError("รหัสผ่านทั้งสองช่องไม่ตรงกัน"); return; }
+    setError("");
+    onRegister(name.trim());
   }
-
-  return (
-    <PagePanel eyebrow="MONITORING" title="ตรวจท่าทางคอ" description="เปิดภาพจากกล้องและบันทึกค่ามุมที่คุณวัดได้">
-      <div className="camera-box">
-        <video ref={videoRef} autoPlay muted playsInline aria-label="ภาพตัวอย่างจากกล้อง" />
-        {!cameraOn && <div className="camera-placeholder"><span aria-hidden="true">◉</span><p>ภาพจากกล้องจะแสดงที่นี่</p></div>}
-      </div>
-      {cameraError && <p className="form-error" role="alert">{cameraError}</p>}
-      <div className="action-row camera-actions">
-        {!cameraOn ? <button type="button" className="button-primary" onClick={startCamera}>เปิดกล้อง</button> : <button type="button" className="button-outline" onClick={stopCamera}>หยุดกล้อง</button>}
-      </div>
-      <p className="helper-text">หน้านี้แสดงภาพจากกล้องเท่านั้น ยังไม่ได้วิเคราะห์ท่าทางอัตโนมัติ กรุณากรอกค่าที่วัดจากเครื่องมือหรือวิธีประเมินของคุณ</p>
-      <form className="data-form" onSubmit={submit}>
-        <div className="form-grid">
-          <NumberField label="CVA (องศา)" value={cva} onChange={setCva} />
-          <NumberField label="HTA (องศา)" value={hta} onChange={setHta} />
-        </div>
-        {formError && <p className="form-error" role="alert">{formError}</p>}
-        <button className="button-primary form-submit" type="submit">บันทึกค่าที่วัดได้</button>
-      </form>
-    </PagePanel>
-  );
+  return <div className="screen-stack register-screen"><div className="register-intro"><span className="register-illustration"><span>✦</span><i/><b/></span><span className="eyebrow">WELCOME TO LALAH</span><h1>เริ่มดูแลตัวเอง<br/>ไปด้วยกัน</h1><p>สร้างบัญชีเพื่อเริ่มติดตาม<br/>สุขภาพคอของคุณ</p></div><form className="register-form" onSubmit={submit}><label className="register-field"><span>ชื่อที่ใช้แสดง</span><input autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} placeholder="ชื่อของคุณ"/></label><label className="register-field"><span>อีเมล</span><input autoComplete="email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com"/></label><label className="register-field"><span>รหัสผ่าน</span><input autoComplete="new-password" type="password" minLength="8" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="อย่างน้อย 8 ตัวอักษร"/></label><label className="register-field"><span>ยืนยันรหัสผ่าน</span><input autoComplete="new-password" type="password" minLength="8" required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder="กรอกรหัสผ่านอีกครั้ง"/></label>{error && <p className="inline-error" role="alert">{error}</p>}<button className="primary-action" type="submit">สมัครบัญชีทดลอง <span>→</span></button><p className="register-disclaimer">ใช้สำหรับทดลองหน้าสมัครสมาชิกเท่านั้น</p></form></div>;
 }
 
-function Assessment({ onSave, onSaveNrs }) {
-  const [nrsScore, setNrsScore] = useState(null);
-  const [nrsSaved, setNrsSaved] = useState(false);
-  const [nrsError, setNrsError] = useState("");
-  const [answers, setAnswers] = useState(Array(ndiQuestions.length).fill(null));
+function Dashboard({ userName, nrsResult, ndiResult, onNavigate, onStartAssessment }) {
+  return <div className="screen-stack">
+    <div className="welcome-row"><div><span className="eyebrow">LALAH · NECK CARE</span><h1>สวัสดี {userName || ""} <span className="wave">✦</span></h1><p>วันนี้คอของคุณรู้สึกเป็นอย่างไรบ้าง</p></div><div className="avatar-chip">{userName?.[0] || "ล"}</div></div>
+    <section className="hero-card"><div className="hero-orb hero-orb--one"/><div className="hero-orb hero-orb--two"/><div className="hero-content"><span className="hero-kicker"><span className="live-dot"/> ดูแลสุขภาพคอในทุกวัน</span><h2>เริ่มต้นจาก<br/>การใส่ใจตัวเอง</h2><p>ใช้เวลาเพียงไม่กี่นาที<br/>เพื่อติดตามอาการของคุณ</p><button className="hero-button" onClick={onStartAssessment}>เริ่มประเมิน <span>→</span></button></div><div className="hero-art" aria-hidden="true"><div className="hero-ring"/><div className="hero-person"><span className="person-head"/><span className="person-neck"/><span className="person-body"/><span className="person-arm"/></div><span className="sparkle sparkle-one">✳</span><span className="sparkle sparkle-two">✦</span></div></section>
+    <div className="section-title-row"><div><span className="eyebrow">YOUR CHECK-IN</span><h2>เช็กอินวันนี้</h2></div></div>
+    <section className="checkin-grid">
+      <button className="checkin-card" onClick={onStartAssessment}><span className="checkin-icon pain-icon"><NavIcon name="heart"/></span><span className="checkin-label">ระดับความปวด NRS</span><strong>{nrsResult ? `${nrsResult.score} / 10` : "เริ่มเช็กอิน"}</strong><small>{nrsResult ? painLabel(nrsResult.score) : "ขั้นตอนแรกของการประเมิน"}</small><span className="card-arrow">↗</span></button>
+      <button className="checkin-card" onClick={onStartAssessment}><span className="checkin-icon ndi-icon"><NavIcon name="clipboard"/></span><span className="checkin-label">แบบประเมิน NDI</span><strong>{ndiResult ? `${ndiResult.score} / 50` : "10 คำถาม"}</strong><small>{ndiResult ? getNdiInterpretation(ndiResult.score) : "เริ่มจาก NRS แล้วทำต่อ"}</small><span className="card-arrow">↗</span></button>
+    </section>
+    <button className="monitor-promo" onClick={() => onNavigate("monitoring")}><span className="monitor-promo-icon"><NavIcon name="activity"/></span><span className="monitor-promo-copy"><strong>ติดตามท่าทางคอ</strong><p>ดูสถานะการเชื่อมต่อกล้อง</p></span><span className="promo-chevron">›</span><span className="coming-soon">เร็ว ๆ นี้</span></button>
+  </div>;
+}
+
+function MonitoringPage() {
+  return <div className="screen-stack"><div className="screen-heading"><span className="eyebrow">POSTURE MONITOR</span><h1>ติดตามท่าทางคอ</h1><p>พื้นที่แสดงภาพจากกล้อง Tapo C210</p></div><section className="camera-preview"><div className="camera-grid"/><div className="camera-status"><span className="status-dot"/> ยังไม่เชื่อมต่อกล้อง</div><div className="camera-lens"><span/></div><div className="camera-caption"><span>LIVE PREVIEW</span><span>-- : -- : --</span></div></section><div className="connection-card"><span className="connection-icon"><NavIcon name="activity"/></span><div><strong>รอการเชื่อมต่อ</strong><p>หน้าจอนี้เป็นตัวอย่างการออกแบบ<br/>ภาพจากกล้องจะแสดงเมื่อเชื่อมต่อระบบ</p></div></div><section className="angle-card"><div className="section-title-row"><div><span className="eyebrow">POSTURE DATA</span><h2>ผลวิเคราะห์ท่าทาง</h2></div><span className="pending-pill">รอข้อมูล</span></div><div className="angle-values"><div><span>CVA</span><strong>--<small>°</small></strong><p>องศาคอ</p></div><div className="angle-divider"/><div><span>HTA</span><strong>--<small>°</small></strong><p>องศาศีรษะ</p></div></div></section><p className="prototype-note"><span>ⓘ</span> การวิเคราะห์อัตโนมัติจะพร้อมเมื่อเชื่อมต่อกล้องและ AI backend</p></div>;
+}
+
+function PainPage({ score, result, onChoose, onSave, onContinue }) {
+  const [error, setError] = useState("");
+  function save() { if (score === null) { setError("เลือกระดับความปวดก่อนดำเนินการต่อ"); return; } setError(""); onSave(score); onContinue(); }
+  return <div className="screen-stack"><div className="screen-heading"><span className="eyebrow">STEP 1 OF 2 · NRS</span><h1>ระดับความปวด</h1><p>ประเมินความปวดคอของคุณในขณะนี้</p></div><section className="pain-scale-card"><div className="pain-score-display"><div><span>ระดับความปวดของคุณ</span><div className="pain-score-line"><strong>{score === null ? "—" : score}</strong><small>/ 10</small></div></div><div className={`pain-state pain-state--${score === null ? "empty" : score < 4 ? "low" : score < 7 ? "mid" : "high"}`}><NavIcon name="heart"/><span>{score === null ? "รอเลือกคะแนน" : painLabel(score)}</span></div></div><div className="pain-scale" role="group" aria-label="เลือกระดับความปวด 0 ถึง 10">{Array.from({ length: 11 }, (_, value) => <button type="button" key={value} aria-pressed={score === value} className={`pain-number${score === value ? " selected" : ""}`} onClick={() => { onChoose(value); setError(""); }}>{value}</button>)}</div><div className="pain-labels"><span><b>0</b> ไม่ปวดเลย</span><span>ปวดมากที่สุด <b>10</b></span></div><div className="pain-spectrum" style={{ "--pain-marker": `${score === null ? 0 : score * 10}%` }}><span/></div><p className="pain-hint">{score === null ? "แตะตัวเลขที่ตรงกับความรู้สึกของคุณ" : `คุณเลือก ${score} คะแนน · ${painLabel(score)}`}</p><button className="primary-action" onClick={save}>ยืนยันคะแนนและไปต่อ <span>→</span></button>{error && <p className="inline-error" role="alert">{error}</p>}{result && <div className="saved-state" role="status"><span>✓</span><div><strong>เลือกคะแนน NRS แล้ว</strong><p>ขั้นตอนถัดไปคือแบบประเมิน NDI</p></div></div>}</section><p className="prototype-note"><span>ⓘ</span> NRS เป็นขั้นตอนแรก คะแนนจะแสดงพร้อมผล NDI หลังตอบครบ</p></div>;
+}
+
+function AssessmentPage({ score, setScore, saveNrs, answers, setAnswers, step, setStep, result, nrsResult, onFinish, onRestart, onHome }) {
   const [error, setError] = useState("");
   const answeredCount = answers.filter((answer) => answer !== null).length;
   const totalScore = answers.reduce((sum, answer) => sum + (answer ?? 0), 0);
-
-  function chooseAnswer(questionIndex, score) {
-    setAnswers((current) => current.map((answer, index) => index === questionIndex ? score : answer));
-    setError("");
-  }
-
-  function saveNrs() {
-    if (nrsScore === null) {
-      setNrsError("กรุณาเลือกระดับความปวด NRS ก่อนบันทึก");
-      return;
-    }
-    const saved = onSaveNrs(nrsScore);
-    setNrsSaved(saved);
-    setNrsError(saved ? "" : "บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง");
-  }
-
-  function submit(event) {
-    event.preventDefault();
-    if (answeredCount !== ndiQuestions.length) {
-      setError(`กรุณาตอบให้ครบทุกข้อ (ตอบแล้ว ${answeredCount} จาก ${ndiQuestions.length} ข้อ)`);
-      return;
-    }
-    onSave({ ndi: totalScore, ndiAnswers: answers });
-  }
-
-  return (
-    <PagePanel eyebrow="NDI" title="แบบประเมินความบกพร่องของคอ (NDI)" description="เลือกคำตอบที่ตรงกับอาการของท่านมากที่สุดในขณะนี้ ข้อละ 1 คำตอบ">
-      <form className="ndi-form" onSubmit={submit}>
-        <section className="nrs-card" aria-labelledby="nrs-title">
-          <div className="nrs-heading">
-            <div>
-              <div className="eyebrow">PAIN RATING</div>
-              <h2 id="nrs-title">ประเมินระดับความปวด (NRS)</h2>
-              <p>เลือกระดับความปวดคอของคุณในขณะนี้ ตั้งแต่ 0–10 คะแนน</p>
-            </div>
-            <div className="nrs-current">
-              <strong>{nrsScore === null ? "--" : nrsScore}</strong>
-              <span>/ 10</span>
-            </div>
-          </div>
-          <div className="nrs-scale" role="group" aria-label="เลือกระดับความปวด 0 ถึง 10">
-            {Array.from({ length: 11 }, (_, score) => (
-              <button
-                type="button"
-                key={score}
-                className={`nrs-option${nrsScore === score ? " selected" : ""}`}
-                aria-pressed={nrsScore === score}
-                onClick={() => { setNrsScore(score); setNrsSaved(false); setNrsError(""); }}
-              >
-                {score}
-              </button>
-            ))}
-          </div>
-          <div className="nrs-labels">
-            <span>0 = ไม่ปวดเลย</span>
-            <span>10 = ปวดมากที่สุด</span>
-          </div>
-          <div className="nrs-actions">
-            <button type="button" className="button-primary" onClick={saveNrs}>บันทึกคะแนน NRS</button>
-            {nrsSaved && <span className="nrs-saved" role="status">บันทึก NRS แยกเรียบร้อยแล้ว</span>}
-          </div>
-          {nrsError && <p className="form-error" role="alert">{nrsError}</p>}
-          <p className="nrs-separation">คะแนน NRS จะถูกจัดเก็บแยกจากแบบประเมิน NDI และไม่นำมารวมคะแนนกัน</p>
-        </section>
-
-        <div className="ndi-section-heading">
-          <div className="eyebrow">NDI ASSESSMENT</div>
-          <h2>แบบประเมินความบกพร่องของคอ (NDI)</h2>
-          <p>ตอบคำถามทั้ง 10 ข้อ โดยเลือกคำตอบที่ตรงกับอาการของคุณมากที่สุด</p>
-        </div>
-        <div className="ndi-progress" aria-live="polite">
-          <div><strong>ตอบแล้ว {answeredCount} / {ndiQuestions.length} ข้อ</strong><span>คะแนนขณะนี้ {totalScore} / 50</span></div>
-          <div className="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax={ndiQuestions.length} aria-valuenow={answeredCount}>
-            <div className="progress-fill" style={{ width: `${answeredCount / ndiQuestions.length * 100}%` }} />
-          </div>
-        </div>
-
-        {ndiQuestions.map((question, questionIndex) => (
-          <fieldset className="ndi-question" key={question.title}>
-            <legend>ข้อที่ {questionIndex + 1} {question.title}</legend>
-            {question.note && <p className="ndi-note">หมายเหตุ: {question.note}</p>}
-            <div className="ndi-options">
-              {question.options.map((option, score) => (
-                <label className={`ndi-option${answers[questionIndex] === score ? " selected" : ""}`} key={option}>
-                  <input
-                    type="radio"
-                    name={`ndi-question-${questionIndex}`}
-                    value={score}
-                    checked={answers[questionIndex] === score}
-                    onChange={() => chooseAnswer(questionIndex, score)}
-                  />
-                  <span className="ndi-score">{score}</span>
-                  <span className="ndi-option-text">{option}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ))}
-
-        <section className="ndi-result" aria-live="polite">
-          <div><span>คะแนนรวม</span><strong>{totalScore} / 50</strong></div>
-          <p>{answeredCount === ndiQuestions.length ? getNdiInterpretation(totalScore) : "ตอบคำถามให้ครบเพื่อดูผลแปลคะแนน"}</p>
-          <small>เกณฑ์แปลผล: 0–4 ไม่มีความบกพร่อง · 5–14 เล็กน้อย · 15–24 ปานกลาง · 25–34 มาก · 35–50 รุนแรง</small>
-        </section>
-
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="button-primary form-submit" type="submit">บันทึกผลแบบประเมิน</button>
-      </form>
-    </PagePanel>
-  );
+  const question = ndiQuestions[step];
+  function next() { if (answers[step] === null) { setError("เลือกคำตอบที่ใกล้เคียงกับคุณที่สุด"); return; } setError(""); if (step === ndiQuestions.length - 1) { onFinish(totalScore); setStep(ndiQuestions.length); } else setStep(step + 1); }
+  if (step < 0) return <PainPage score={score} result={nrsResult} onChoose={setScore} onSave={saveNrs} onContinue={() => setStep(0)} />;
+  if (result || step >= ndiQuestions.length) return <div className="screen-stack"><div className="screen-heading"><span className="eyebrow">ASSESSMENT COMPLETE</span><h1>ผลการประเมิน</h1><p>สรุปผลการประเมินของคุณ</p></div><section className="result-card"><div className="result-ring"><strong>{result?.score ?? totalScore}</strong><span>/ 50</span></div><span className="result-label">คะแนน NDI</span><h2>{getNdiInterpretation(result?.score ?? totalScore)}</h2><div className="combined-result"><div><span className="summary-dot dot-nrs"/><small>ระดับความปวด NRS</small><strong>{nrsResult ? `${nrsResult.score} / 10` : "ยังไม่ได้ประเมิน"}</strong></div><div><span className="summary-dot dot-ndi"/><small>แบบประเมิน NDI</small><strong>{result?.score ?? totalScore} / 50</strong></div></div><p className="result-explainer">คะแนน NRS และ NDI แสดงแยกกัน ไม่รวมเป็นคะแนนเดียว</p><div className="result-divider"/><div className="result-actions"><button className="primary-action" onClick={onHome}>กลับหน้าหลัก <span>→</span></button><button className="secondary-action" onClick={onRestart}>ทำแบบประเมินอีกครั้ง</button></div></section><p className="prototype-note"><span>ⓘ</span> ผลนี้เป็นตัวอย่างจากการทดลองใช้งาน ไม่ใช่การวินิจฉัยทางการแพทย์</p></div>;
+  return <div className="screen-stack assessment-screen"><div className="screen-heading"><span className="eyebrow">NECK DISABILITY INDEX</span><h1>แบบประเมิน NDI</h1><p>เลือกคำตอบที่ตรงกับอาการของคุณมากที่สุด</p></div><section className="assessment-progress"><div className="progress-meta"><span>คำถามที่ {step + 1} <i>จาก {ndiQuestions.length}</i></span><strong>{answeredCount * 10}%</strong></div><div className="progress-track"><div className="progress-fill" style={{ width: `${answeredCount / ndiQuestions.length * 100}%` }}/></div></section><section className="question-card"><span className="question-index">คำถาม {String(step + 1).padStart(2, "0")}</span><h2>{question.title}</h2>{question.note && <p className="question-note">{question.note}</p>}<div className="answer-list" role="group" aria-label={question.title}>{question.options.map((option, score) => <button type="button" aria-pressed={answers[step] === score} className={`answer-option${answers[step] === score ? " selected" : ""}`} key={option} onClick={() => { setAnswers((current) => current.map((answer, index) => index === step ? score : answer)); setError(""); }}><span className="answer-score">{score}</span><span className="answer-copy">{option}</span><span className="answer-check">✓</span></button>)}</div>{error && <p className="inline-error" role="alert">{error}</p>}<div className="question-actions"><button className="back-action" disabled={step === 0} onClick={() => { setError(""); setStep(step - 1); }}>ย้อนกลับ</button><button className="primary-action" onClick={next}>{step === ndiQuestions.length - 1 ? "ดูผลประเมิน" : "ข้อต่อไป"}<span>→</span></button></div></section><p className="prototype-note"><span>ⓘ</span> คะแนนสะสมจะยังไม่แสดงจนกว่าจะทำแบบประเมินครบ</p></div>;
 }
 
-function Results({ record, onNavigate }) {
-  return (
-    <PagePanel eyebrow="RESULT" title="ผลการบันทึกล่าสุด" description="ค่าที่บันทึกไว้ล่าสุดในเบราว์เซอร์นี้">
-      {!record ? <><p className="empty-text">ยังไม่มีข้อมูลที่บันทึก</p><button className="button-primary form-submit" onClick={() => onNavigate("monitoring")}>เริ่มบันทึกข้อมูล</button></> : <>
-        <RecordTable records={[record]} />
-        {record.ndi !== null && record.ndi !== undefined && <div className="ndi-result saved-ndi-result"><div><span>คะแนน NDI</span><strong>{record.ndi} / 50</strong></div><p>{getNdiInterpretation(record.ndi)}</p><small>แปลผลตามเกณฑ์คะแนนรวมที่ระบุในแบบประเมิน</small></div>}
-      </>}
-    </PagePanel>
-  );
+function ProfilePage({ userName, nrsResult, ndiResult }) {
+  return <div className="screen-stack">
+    <div className="screen-heading"><span className="eyebrow">YOUR SPACE</span><h1>โปรไฟล์</h1><p>พื้นที่ส่วนตัวสำหรับติดตามสุขภาพของคุณ</p></div>
+    <section className="profile-hero"><div className="profile-avatar">{userName?.[0] || "ล"}</div><div><strong>{userName || "ผู้ใช้งาน Lalah"}</strong><p>สมาชิก Lalah · โหมดทดลอง</p></div><span className="role-badge role-badge--user">ผู้ใช้</span></section>
+    <section className="profile-summary"><div className="section-title-row"><div><span className="eyebrow">THIS SESSION</span><h2>ผลทดลองล่าสุด</h2></div></div><div className="summary-line"><span><i className="summary-dot dot-nrs"/>ระดับความปวด NRS</span><strong>{nrsResult ? `${nrsResult.score} / 10` : "ยังไม่ได้ประเมิน"}</strong></div><div className="summary-line"><span><i className="summary-dot dot-ndi"/>แบบประเมิน NDI</span><strong>{ndiResult ? `${ndiResult.score} / 50` : "ยังไม่ได้ประเมิน"}</strong></div></section>
+  </div>;
 }
 
-function History({ records, nrsRecords }) {
-  return (
-    <PagePanel eyebrow="HISTORY" title="ประวัติการบันทึก" description="ข้อมูลจัดเก็บแยกตามประเภทไว้ในเบราว์เซอร์และอุปกรณ์นี้เท่านั้น">
-      <section className="history-section">
-        <h2>ประวัติผลการประเมิน NDI และค่ามุมท่าทาง</h2>
-        {records.length ? <RecordTable records={records} /> : <p className="empty-text">ยังไม่มีข้อมูล NDI หรือค่ามุม CVA/HTA</p>}
-      </section>
-      <section className="history-section">
-        <h2>ประวัติระดับความปวด (NRS)</h2>
-        {nrsRecords.length ? (
-          <div className="table-wrap">
-            <table className="record-table">
-              <thead><tr><th>วันที่ / เวลา</th><th>คะแนน NRS</th><th>ระดับคะแนน</th></tr></thead>
-              <tbody>{nrsRecords.map((record) => (
-                <tr key={record.id}>
-                  <td>{formatDate(record.createdAt, true)}</td>
-                  <td><strong>{record.nrs} / 10</strong></td>
-                  <td>{record.nrs === 0 ? "ไม่ปวด" : record.nrs === 10 ? "ปวดมากที่สุด" : "คะแนนความปวดที่ประเมินด้วยตนเอง"}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-        ) : <p className="empty-text">ยังไม่มีข้อมูล NRS</p>}
-      </section>
-    </PagePanel>
-  );
+function ExpertPage({ onBack }) {
+  const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  return <div className="screen-stack expert-screen"><div className="expert-heading-row"><div><span className="eyebrow">CARE TEAM · PREVIEW</span><h1>ติดตามผู้ป่วย</h1><p>ภาพรวมผู้ป่วยในความดูแล</p></div><button className="expert-back" onClick={onBack} aria-label="กลับไปโปรไฟล์">×</button></div><div className="expert-preview-banner"><span>PREVIEW</span> ตัวอย่างหน้าสำหรับผู้เชี่ยวชาญ</div><section className="expert-stats"><article><span>ผู้ป่วยทั้งหมด</span><strong>0</strong><small>ในความดูแล</small></article><article><span>ต้องติดตาม</span><strong>0</strong><small>รอข้อมูลประเมิน</small></article></section><label className="patient-search"><NavIcon name="search"/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ค้นหาชื่อผู้ป่วย"/><span>⌕</span></label><div className="patient-filters"><button className={filter === "all" ? "selected" : ""} onClick={() => setFilter("all")}>ผู้ป่วยทั้งหมด <b>0</b></button><button className={filter === "followup" ? "selected" : ""} onClick={() => setFilter("followup")}>ต้องติดตาม <b>0</b></button></div><section className="patient-empty"><div className="empty-people"><span/><span/><span/><b>0</b></div><h2>{search ? "ไม่พบรายชื่อผู้ป่วย" : "ยังไม่มีผู้ป่วยในความดูแล"}</h2><p>เมื่อระบบกำหนดรายชื่อผู้ป่วยให้บัญชีผู้เชี่ยวชาญ<br/>รายการและผลประเมินจะแสดงในหน้านี้</p></section><p className="prototype-note"><span>ⓘ</span> หน้านี้เป็นตัวอย่าง UX/UI ยังไม่มีรายชื่อหรือข้อมูลผู้ป่วยจริง</p></div>;
 }
 
-function Profile({ recordsCount }) {
-  return <PagePanel eyebrow="PROFILE" title="บัญชีผู้ใช้" description="การใช้งานปัจจุบันไม่ต้องลงชื่อเข้าใช้"><div className="profile-card"><strong>โหมดใช้งานในเครื่อง</strong><p>ข้อมูลบันทึก {recordsCount} รายการอยู่ใน local storage ของเบราว์เซอร์นี้ ไม่มีการส่งข้อมูลไปยังเซิร์ฟเวอร์</p></div></PagePanel>;
+function NavIcon({ name }) {
+  const paths = {
+    home: <><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></>,
+    activity: <><path d="M3 12h4l3-8 4 16 3-8h4"/></>,
+    heart: <><path d="M20.8 8.7c0 5.2-8.8 10.2-8.8 10.2S3.2 13.9 3.2 8.7a4.7 4.7 0 0 1 8.8-2.3 4.7 4.7 0 0 1 8.8 2.3Z"/></>,
+    clipboard: <><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6M8.5 10h7M8.5 14h7M8.5 18h4"/></>,
+    user: <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
+    users: <><circle cx="9" cy="8" r="3.2"/><path d="M2.7 20a6.3 6.3 0 0 1 12.6 0M16 5.1a3.2 3.2 0 0 1 0 6.2M17.6 14.1a5.3 5.3 0 0 1 3.7 5"/></>,
+    search: <><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4.2 4.2"/></>,
+  };
+  return <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
-function PagePanel({ eyebrow, title, description, children }) {
-  return <section className="page-content panel"><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p className="page-description">{description}</p><div className="page-body">{children}</div></section>;
-}
-
-function NumberField({ label, value, onChange, min = "0", max = "180" }) {
-  return <label className="field"><span>{label}</span><input type="number" inputMode="decimal" min={min} max={max} step="any" value={value} onChange={(event) => onChange(event.target.value)} placeholder="กรอกตัวเลข" /></label>;
-}
-
-function RecordTable({ records }) {
-  return <div className="table-wrap"><table className="record-table"><thead><tr><th>วันที่ / เวลา</th><th>CVA</th><th>HTA</th><th>NDI</th></tr></thead><tbody>{records.map((record) => <tr key={record.id}><td>{formatDate(record.createdAt, true)}</td><td>{formatAngle(record.cva)}</td><td>{formatAngle(record.hta)}</td><td>{record.ndi ?? "--"}</td></tr>)}</tbody></table></div>;
-}
-
-function formatDate(value, includeTime = false) {
-  if (!value) return "--";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "--";
-  return new Intl.DateTimeFormat("th-TH", includeTime ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" }).format(date);
-}
-
-function formatAngle(value) {
-  return value === null || value === undefined || value === "" ? "--" : `${value}°`;
-}
+function painLabel(score) { if (score === 0) return "ไม่ปวดเลย"; if (score <= 3) return "ปวดเล็กน้อย"; if (score <= 6) return "ปวดปานกลาง"; if (score <= 9) return "ปวดมาก"; return "ปวดมากที่สุด"; }
 
 export default App;
