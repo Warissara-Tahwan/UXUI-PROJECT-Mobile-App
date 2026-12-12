@@ -1226,6 +1226,9 @@ button:focus-visible,[role="button"]:focus-visible,a:focus-visible { outline: 3p
 /* Signup, combined assessment results, account roles and specialist preview */
 .bottom-nav { grid-template-columns: repeat(4,minmax(0,1fr)); }
 .register-screen { gap: 17px; padding-top: 2px; }
+.login-intro { padding-right: 126px; }
+.auth-notice { margin: 0; padding: 12px 14px; border-radius: 12px; background: #e9f7f1; color: #24594d; font-size: 13px; }
+.primary-action:disabled, .secondary-action:disabled { opacity: .55; cursor: default; transform: none; }
 .register-intro { position: relative; min-height: 198px; overflow: hidden; padding: 16px 18px; border-radius: 22px; background: linear-gradient(140deg,#eaf7f0,#f8fbf8 70%); }
 .register-intro .eyebrow { display: block; margin: 3px 0 7px; color: #42a58d; font-size: 9px; font-weight: 600; letter-spacing: 1px; }
 .register-intro h1 { position: relative; z-index: 1; margin: 0; color: #24594d; font-size: 23px; font-weight: 600; line-height: 1.35; }

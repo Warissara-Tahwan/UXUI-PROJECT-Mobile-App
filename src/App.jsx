@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { AuthScreen, LogoutButton } from "./components/AuthScreens.jsx";
+import { useAuth } from "./contexts/AuthContext.jsx";
 import "./App.css";
 
 const pages = [
@@ -131,8 +133,44 @@ function getNdiInterpretation(score) {
 }
 
 function App() {
-  const [page, setPage] = useState("register");
-  const [userName, setUserName] = useState("");
+  const { session, profile, role, accountRevision, loading, error, refreshProfile, retrySession } = useAuth();
+
+  if (!loading && !error && role === "user") {
+    return <UserWorkspace key={accountRevision} userName={profile.full_name?.trim() || "ผู้ใช้งาน Lalah"} />;
+  }
+
+  return <div className="app app-shell">
+    <header className="app-topbar">
+      <div className="app-brand"><span className="brand-mark">L</span><span>Lalah</span></div>
+    </header>
+    <main className="app-main">
+      {loading ? <p role="status">กำลังตรวจสอบบัญชี…</p> : error ? (
+        <div className="screen-stack">
+          <p className="inline-error" role="alert">{error}</p>
+          <button className="primary-action" type="button" onClick={session ? refreshProfile : retrySession}>ลองใหม่</button>
+          {session && <LogoutButton />}
+        </div>
+      ) : session ? <StaffDashboard key={accountRevision} role={role} /> : <AuthScreen />}
+    </main>
+  </div>;
+}
+
+function StaffDashboard({ role }) {
+  const isExpert = role === "expert";
+  return <div className="screen-stack">
+    <div className="screen-heading">
+      <h1>{isExpert ? "หน้าหลักผู้เชี่ยวชาญ" : "จัดการระบบ"}</h1>
+      <p>{isExpert ? "ผู้เชี่ยวชาญดูข้อมูลได้เฉพาะผู้ใช้ที่ให้ความยินยอม" : "พื้นที่สำหรับผู้ดูแลระบบ"}</p>
+    </div>
+    <section className="profile-summary">
+      {isExpert ? "หน้ารายชื่อผู้ใช้ที่ให้ความยินยอมอยู่ระหว่างเตรียมการ" : "เครื่องมือจัดการระบบอยู่ระหว่างเตรียมการ"}
+    </section>
+    <LogoutButton />
+  </div>;
+}
+
+function UserWorkspace({ userName }) {
+  const [page, setPage] = useState("dashboard");
   const [nrsScore, setNrsScore] = useState(null);
   const [nrsResult, setNrsResult] = useState(null);
   const [answers, setAnswers] = useState(Array(ndiQuestions.length).fill(null));
@@ -150,45 +188,30 @@ function App() {
   return (
     <div className="app app-shell">
       <header className="app-topbar">
-        <a className="app-brand" href="#home" onClick={(event) => { event.preventDefault(); if (userName) setPage("dashboard"); }} aria-label="Lalah หน้าหลัก">
+        <a className="app-brand" href="#home" onClick={(event) => { event.preventDefault(); setPage("dashboard"); }} aria-label="Lalah หน้าหลัก">
           <span className="brand-mark">L</span><span>Lalah</span>
         </a>
         <div className="demo-badge"><span /> โหมดทดลอง</div>
       </header>
 
       <main className="app-main" key={page}>
-        {page === "register" && <RegisterPage onRegister={(name) => { setUserName(name); setPage("dashboard"); }} />}
         {page === "dashboard" && <Dashboard userName={userName} nrsResult={nrsResult} ndiResult={ndiResult} onNavigate={setPage} onStartAssessment={startAssessment} />}
         {page === "monitoring" && <MonitoringPage />}
         {page === "assessment" && <AssessmentPage score={nrsScore} setScore={setNrsScore} saveNrs={(score) => setNrsResult({ score, createdAt: new Date().toISOString() })} answers={answers} setAnswers={setAnswers} step={questionStep} setStep={setQuestionStep} result={ndiResult} nrsResult={nrsResult} onFinish={(score) => setNdiResult({ score, createdAt: new Date().toISOString() })} onRestart={() => { setAnswers(Array(ndiQuestions.length).fill(null)); setQuestionStep(-1); setNrsScore(null); setNrsResult(null); setNdiResult(null); }} onHome={() => setPage("dashboard")} />}
-        {page === "profile" && <ProfilePage userName={userName} nrsResult={nrsResult} ndiResult={ndiResult} />}
-        {page === "expert" && <ExpertPage onBack={() => setPage("profile")} />}
+        {page === "profile" && <ProfilePage userName={userName} nrsResult={nrsResult} ndiResult={ndiResult} onConsent={() => setPage("consent")} />}
+        {page === "consent" && <ConsentPage onBack={() => setPage("profile")} />}
       </main>
 
-      {userName && <nav className="bottom-nav" aria-label="เมนูหลัก">
-        {pages.map((item) => (
-          <button key={item.id} className={`bottom-nav__item${page === item.id || (page === "expert" && item.id === "profile") ? " is-active" : ""}`} aria-current={page === item.id ? "page" : undefined} onClick={() => setPage(item.id)}>
+      <nav className="bottom-nav" aria-label="เมนูหลัก">
+        {pages.map((item) => {
+          const active = item.id === (page === "consent" ? "profile" : page);
+          return <button key={item.id} className={`bottom-nav__item${active ? " is-active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setPage(item.id)}>
             <NavIcon name={item.icon} /><span>{item.label}</span>
-          </button>
-        ))}
-      </nav>}
+          </button>;
+        })}
+      </nav>
     </div>
   );
-}
-
-function RegisterPage({ onRegister }) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmation, setConfirmation] = useState("");
-  const [error, setError] = useState("");
-  function submit(event) {
-    event.preventDefault();
-    if (password !== confirmation) { setError("รหัสผ่านทั้งสองช่องไม่ตรงกัน"); return; }
-    setError("");
-    onRegister(name.trim());
-  }
-  return <div className="screen-stack register-screen"><div className="register-intro"><span className="register-illustration"><span>✦</span><i/><b/></span><span className="eyebrow">WELCOME TO LALAH</span><h1>เริ่มดูแลตัวเอง<br/>ไปด้วยกัน</h1><p>สร้างบัญชีเพื่อเริ่มติดตาม<br/>สุขภาพคอของคุณ</p></div><form className="register-form" onSubmit={submit}><label className="register-field"><span>ชื่อที่ใช้แสดง</span><input autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} placeholder="ชื่อของคุณ"/></label><label className="register-field"><span>อีเมล</span><input autoComplete="email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com"/></label><label className="register-field"><span>รหัสผ่าน</span><input autoComplete="new-password" type="password" minLength="8" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="อย่างน้อย 8 ตัวอักษร"/></label><label className="register-field"><span>ยืนยันรหัสผ่าน</span><input autoComplete="new-password" type="password" minLength="8" required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder="กรอกรหัสผ่านอีกครั้ง"/></label>{error && <p className="inline-error" role="alert">{error}</p>}<button className="primary-action" type="submit">สมัครบัญชีทดลอง <span>→</span></button><p className="register-disclaimer">ใช้สำหรับทดลองหน้าสมัครสมาชิกเท่านั้น</p></form></div>;
 }
 
 function Dashboard({ userName, nrsResult, ndiResult, onNavigate, onStartAssessment }) {
@@ -225,18 +248,24 @@ function AssessmentPage({ score, setScore, saveNrs, answers, setAnswers, step, s
   return <div className="screen-stack assessment-screen"><div className="screen-heading"><span className="eyebrow">NECK DISABILITY INDEX</span><h1>แบบประเมิน NDI</h1><p>เลือกคำตอบที่ตรงกับอาการของคุณมากที่สุด</p></div><section className="assessment-progress"><div className="progress-meta"><span>คำถามที่ {step + 1} <i>จาก {ndiQuestions.length}</i></span><strong>{answeredCount * 10}%</strong></div><div className="progress-track"><div className="progress-fill" style={{ width: `${answeredCount / ndiQuestions.length * 100}%` }}/></div></section><section className="question-card"><span className="question-index">คำถาม {String(step + 1).padStart(2, "0")}</span><h2>{question.title}</h2>{question.note && <p className="question-note">{question.note}</p>}<div className="answer-list" role="group" aria-label={question.title}>{question.options.map((option, score) => <button type="button" aria-pressed={answers[step] === score} className={`answer-option${answers[step] === score ? " selected" : ""}`} key={option} onClick={() => { setAnswers((current) => current.map((answer, index) => index === step ? score : answer)); setError(""); }}><span className="answer-score">{score}</span><span className="answer-copy">{option}</span><span className="answer-check">✓</span></button>)}</div>{error && <p className="inline-error" role="alert">{error}</p>}<div className="question-actions"><button className="back-action" disabled={step === 0} onClick={() => { setError(""); setStep(step - 1); }}>ย้อนกลับ</button><button className="primary-action" onClick={next}>{step === ndiQuestions.length - 1 ? "ดูผลประเมิน" : "ข้อต่อไป"}<span>→</span></button></div></section><p className="prototype-note"><span>ⓘ</span> คะแนนสะสมจะยังไม่แสดงจนกว่าจะทำแบบประเมินครบ</p></div>;
 }
 
-function ProfilePage({ userName, nrsResult, ndiResult }) {
+function ProfilePage({ userName, nrsResult, ndiResult, onConsent }) {
   return <div className="screen-stack">
     <div className="screen-heading"><span className="eyebrow">YOUR SPACE</span><h1>โปรไฟล์</h1><p>พื้นที่ส่วนตัวสำหรับติดตามสุขภาพของคุณ</p></div>
-    <section className="profile-hero"><div className="profile-avatar">{userName?.[0] || "ล"}</div><div><strong>{userName || "ผู้ใช้งาน Lalah"}</strong><p>สมาชิก Lalah · โหมดทดลอง</p></div><span className="role-badge role-badge--user">ผู้ใช้</span></section>
+    <section className="profile-hero"><div className="profile-avatar">{userName?.[0] || "ล"}</div><div><strong>{userName || "ผู้ใช้งาน Lalah"}</strong><p>สมาชิก Lalah</p></div><span className="role-badge role-badge--user">ผู้ใช้</span></section>
     <section className="profile-summary"><div className="section-title-row"><div><span className="eyebrow">THIS SESSION</span><h2>ผลทดลองล่าสุด</h2></div></div><div className="summary-line"><span><i className="summary-dot dot-nrs"/>ระดับความปวด NRS</span><strong>{nrsResult ? `${nrsResult.score} / 10` : "ยังไม่ได้ประเมิน"}</strong></div><div className="summary-line"><span><i className="summary-dot dot-ndi"/>แบบประเมิน NDI</span><strong>{ndiResult ? `${ndiResult.score} / 50` : "ยังไม่ได้ประเมิน"}</strong></div></section>
+    <button className="secondary-action" type="button" onClick={onConsent}>ความยินยอมให้ผู้เชี่ยวชาญเข้าถึงข้อมูล</button>
+    <LogoutButton />
   </div>;
 }
 
-function ExpertPage({ onBack }) {
-  const [filter, setFilter] = useState("all");
-  const [search, setSearch] = useState("");
-  return <div className="screen-stack expert-screen"><div className="expert-heading-row"><div><span className="eyebrow">CARE TEAM · PREVIEW</span><h1>ติดตามผู้ป่วย</h1><p>ภาพรวมผู้ป่วยในความดูแล</p></div><button className="expert-back" onClick={onBack} aria-label="กลับไปโปรไฟล์">×</button></div><div className="expert-preview-banner"><span>PREVIEW</span> ตัวอย่างหน้าสำหรับผู้เชี่ยวชาญ</div><section className="expert-stats"><article><span>ผู้ป่วยทั้งหมด</span><strong>0</strong><small>ในความดูแล</small></article><article><span>ต้องติดตาม</span><strong>0</strong><small>รอข้อมูลประเมิน</small></article></section><label className="patient-search"><NavIcon name="search"/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ค้นหาชื่อผู้ป่วย"/><span>⌕</span></label><div className="patient-filters"><button className={filter === "all" ? "selected" : ""} onClick={() => setFilter("all")}>ผู้ป่วยทั้งหมด <b>0</b></button><button className={filter === "followup" ? "selected" : ""} onClick={() => setFilter("followup")}>ต้องติดตาม <b>0</b></button></div><section className="patient-empty"><div className="empty-people"><span/><span/><span/><b>0</b></div><h2>{search ? "ไม่พบรายชื่อผู้ป่วย" : "ยังไม่มีผู้ป่วยในความดูแล"}</h2><p>เมื่อระบบกำหนดรายชื่อผู้ป่วยให้บัญชีผู้เชี่ยวชาญ<br/>รายการและผลประเมินจะแสดงในหน้านี้</p></section><p className="prototype-note"><span>ⓘ</span> หน้านี้เป็นตัวอย่าง UX/UI ยังไม่มีรายชื่อหรือข้อมูลผู้ป่วยจริง</p></div>;
+function ConsentPage({ onBack }) {
+  return <div className="screen-stack">
+    <div className="screen-heading"><h1>ความยินยอม</h1>
+      <p>คุณสามารถเลือกได้ว่าจะอนุญาตให้ผู้เชี่ยวชาญเข้าถึงข้อมูลสุขภาพของคุณหรือไม่</p>
+    </div>
+    <section className="profile-summary">การให้และถอนความยินยอมผ่านแอปอยู่ระหว่างเตรียมการ</section>
+    <button className="secondary-action" type="button" onClick={onBack}>กลับไปโปรไฟล์</button>
+  </div>;
 }
 
 function NavIcon({ name }) {
