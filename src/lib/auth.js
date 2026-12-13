@@ -37,12 +37,19 @@ export async function getSession() {
 }
 
 export async function getUserProfile(userId, signal) {
-  const { data, error } = await supabase
+  const base = "id, full_name, role";
+  const read = (fields) => supabase
     .from("profiles")
-    .select("id, full_name, role")
+    .select(fields)
     .eq("id", userId)
     .abortSignal(signal)
     .maybeSingle();
+  const { data, error } = await read(base + ", weight_kg, height_cm, bmi");
+  if (["42703", "42501", "PGRST204"].includes(error?.code)) {
+    const fallback = await read(base);
+    if (fallback.error) throw fallback.error;
+    return fallback.data && { ...fallback.data, healthUnavailable: true };
+  }
   if (error) throw error;
   return data;
 }

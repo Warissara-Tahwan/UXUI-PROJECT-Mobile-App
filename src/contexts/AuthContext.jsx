@@ -71,8 +71,10 @@ export function AuthProvider({ children }) {
   }, [sessionRevision]);
 
   useEffect(() => {
-    setProfileResult(null);
-    if (!account) return;
+    if (!account) {
+      setProfileResult(null);
+      return;
+    }
     const controller = new AbortController();
     const finish = (profile, error = "") => {
       clearTimeout(profileTimer);
@@ -101,7 +103,7 @@ export function AuthProvider({ children }) {
   }, [account, profileRevision]);
 
   const currentProfile = profileResult && profileResult.account === account &&
-    profileResult.profileRevision === profileRevision ? profileResult : null;
+    (profileResult.profileRevision === profileRevision || profileResult.profile) ? profileResult : null;
   const profile = currentProfile?.profile ?? null;
 
   return (

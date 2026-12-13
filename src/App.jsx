@@ -1,14 +1,8 @@
-import React, { useState } from "react";
+import React from "react";
+import UserWorkspace from "./components/UserWorkspace.jsx";
 import { AuthScreen, LogoutButton } from "./components/AuthScreens.jsx";
 import { useAuth } from "./contexts/AuthContext.jsx";
 import "./App.css";
-
-const pages = [
-  { id: "dashboard", label: "หน้าหลัก", icon: "home" },
-  { id: "monitoring", label: "ติดตาม", icon: "activity" },
-  { id: "assessment", label: "แบบประเมิน", icon: "clipboard" },
-  { id: "profile", label: "โปรไฟล์", icon: "user" },
-];
 
 const ndiQuestions = [
   {
@@ -136,7 +130,7 @@ function App() {
   const { session, profile, role, accountRevision, loading, error, refreshProfile, retrySession } = useAuth();
 
   if (!loading && !error && role === "user") {
-    return <UserWorkspace key={accountRevision} userName={profile.full_name?.trim() || "ผู้ใช้งาน Lalah"} />;
+    return <UserWorkspace key={accountRevision} profile={profile} questions={ndiQuestions} labels={assessmentLabels} Icon={NavIcon} />;
   }
 
   return <div className="app app-shell">
@@ -148,9 +142,15 @@ function App() {
         <div className="screen-stack">
           <p className="inline-error" role="alert">{error}</p>
           <button className="primary-action" type="button" onClick={session ? refreshProfile : retrySession}>ลองใหม่</button>
-          {session && <LogoutButton />}
+          {session && <LogoutButton confirm />}
         </div>
-      ) : session ? <StaffDashboard key={accountRevision} role={role} /> : <AuthScreen />}
+      ) : role === "expert" || role === "admin" ? <StaffDashboard key={accountRevision} role={role} /> : session ? (
+        <div className="screen-stack">
+          <p className="inline-error" role="alert">ไม่พบสิทธิ์ของบัญชีนี้</p>
+          <button className="primary-action" type="button" onClick={retrySession}>ลองใหม่</button>
+          <LogoutButton confirm />
+        </div>
+      ) : <AuthScreen />}
     </main>
   </div>;
 }
@@ -165,106 +165,7 @@ function StaffDashboard({ role }) {
     <section className="profile-summary">
       {isExpert ? "หน้ารายชื่อผู้ใช้ที่ให้ความยินยอมอยู่ระหว่างเตรียมการ" : "เครื่องมือจัดการระบบอยู่ระหว่างเตรียมการ"}
     </section>
-    <LogoutButton />
-  </div>;
-}
-
-function UserWorkspace({ userName }) {
-  const [page, setPage] = useState("dashboard");
-  const [nrsScore, setNrsScore] = useState(null);
-  const [nrsResult, setNrsResult] = useState(null);
-  const [answers, setAnswers] = useState(Array(ndiQuestions.length).fill(null));
-  const [questionStep, setQuestionStep] = useState(-1);
-  const [ndiResult, setNdiResult] = useState(null);
-  function startAssessment() {
-    setAnswers(Array(ndiQuestions.length).fill(null));
-    setQuestionStep(-1);
-    setNrsScore(null);
-    setNrsResult(null);
-    setNdiResult(null);
-    setPage("assessment");
-  }
-
-  return (
-    <div className="app app-shell">
-      <header className="app-topbar">
-        <a className="app-brand" href="#home" onClick={(event) => { event.preventDefault(); setPage("dashboard"); }} aria-label="Lalah หน้าหลัก">
-          <span className="brand-mark">L</span><span>Lalah</span>
-        </a>
-        <div className="demo-badge"><span /> โหมดทดลอง</div>
-      </header>
-
-      <main className="app-main" key={page}>
-        {page === "dashboard" && <Dashboard userName={userName} nrsResult={nrsResult} ndiResult={ndiResult} onNavigate={setPage} onStartAssessment={startAssessment} />}
-        {page === "monitoring" && <MonitoringPage />}
-        {page === "assessment" && <AssessmentPage score={nrsScore} setScore={setNrsScore} saveNrs={(score) => setNrsResult({ score, createdAt: new Date().toISOString() })} answers={answers} setAnswers={setAnswers} step={questionStep} setStep={setQuestionStep} result={ndiResult} nrsResult={nrsResult} onFinish={(score) => setNdiResult({ score, createdAt: new Date().toISOString() })} onRestart={() => { setAnswers(Array(ndiQuestions.length).fill(null)); setQuestionStep(-1); setNrsScore(null); setNrsResult(null); setNdiResult(null); }} onHome={() => setPage("dashboard")} />}
-        {page === "profile" && <ProfilePage userName={userName} nrsResult={nrsResult} ndiResult={ndiResult} onConsent={() => setPage("consent")} />}
-        {page === "consent" && <ConsentPage onBack={() => setPage("profile")} />}
-      </main>
-
-      <nav className="bottom-nav" aria-label="เมนูหลัก">
-        {pages.map((item) => {
-          const active = item.id === (page === "consent" ? "profile" : page);
-          return <button key={item.id} className={`bottom-nav__item${active ? " is-active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setPage(item.id)}>
-            <NavIcon name={item.icon} /><span>{item.label}</span>
-          </button>;
-        })}
-      </nav>
-    </div>
-  );
-}
-
-function Dashboard({ userName, nrsResult, ndiResult, onNavigate, onStartAssessment }) {
-  return <div className="screen-stack">
-    <div className="welcome-row"><div><span className="eyebrow">LALAH · NECK CARE</span><h1>สวัสดี {userName || ""} <span className="wave">✦</span></h1><p>วันนี้คอของคุณรู้สึกเป็นอย่างไรบ้าง</p></div><div className="avatar-chip">{userName?.[0] || "ล"}</div></div>
-    <section className="hero-card"><div className="hero-orb hero-orb--one"/><div className="hero-orb hero-orb--two"/><div className="hero-content"><span className="hero-kicker"><span className="live-dot"/> ดูแลสุขภาพคอในทุกวัน</span><h2>เริ่มต้นจาก<br/>การใส่ใจตัวเอง</h2><p>ใช้เวลาเพียงไม่กี่นาที<br/>เพื่อติดตามอาการของคุณ</p><button className="hero-button" onClick={onStartAssessment}>เริ่มประเมิน <span>→</span></button></div><div className="hero-art" aria-hidden="true"><div className="hero-ring"/><div className="hero-person"><span className="person-head"/><span className="person-neck"/><span className="person-body"/><span className="person-arm"/></div><span className="sparkle sparkle-one">✳</span><span className="sparkle sparkle-two">✦</span></div></section>
-    <div className="section-title-row"><div><span className="eyebrow">YOUR CHECK-IN</span><h2>เช็กอินวันนี้</h2></div></div>
-    <section className="checkin-grid">
-      <button className="checkin-card" onClick={onStartAssessment}><span className="checkin-icon pain-icon"><NavIcon name="heart"/></span><span className="checkin-label">ระดับความปวด NRS</span><strong>{nrsResult ? `${nrsResult.score} / 10` : "เริ่มเช็กอิน"}</strong><small>{nrsResult ? painLabel(nrsResult.score) : "ขั้นตอนแรกของการประเมิน"}</small><span className="card-arrow">↗</span></button>
-      <button className="checkin-card" onClick={onStartAssessment}><span className="checkin-icon ndi-icon"><NavIcon name="clipboard"/></span><span className="checkin-label">แบบประเมิน NDI</span><strong>{ndiResult ? `${ndiResult.score} / 50` : "10 คำถาม"}</strong><small>{ndiResult ? getNdiInterpretation(ndiResult.score) : "เริ่มจาก NRS แล้วทำต่อ"}</small><span className="card-arrow">↗</span></button>
-    </section>
-    <button className="monitor-promo" onClick={() => onNavigate("monitoring")}><span className="monitor-promo-icon"><NavIcon name="activity"/></span><span className="monitor-promo-copy"><strong>ติดตามท่าทางคอ</strong><p>ดูสถานะการเชื่อมต่อกล้อง</p></span><span className="promo-chevron">›</span><span className="coming-soon">เร็ว ๆ นี้</span></button>
-  </div>;
-}
-
-function MonitoringPage() {
-  return <div className="screen-stack"><div className="screen-heading"><span className="eyebrow">POSTURE MONITOR</span><h1>ติดตามท่าทางคอ</h1><p>พื้นที่แสดงภาพจากกล้อง Tapo C210</p></div><section className="camera-preview"><div className="camera-grid"/><div className="camera-status"><span className="status-dot"/> ยังไม่เชื่อมต่อกล้อง</div><div className="camera-lens"><span/></div><div className="camera-caption"><span>LIVE PREVIEW</span><span>-- : -- : --</span></div></section><div className="connection-card"><span className="connection-icon"><NavIcon name="activity"/></span><div><strong>รอการเชื่อมต่อ</strong><p>หน้าจอนี้เป็นตัวอย่างการออกแบบ<br/>ภาพจากกล้องจะแสดงเมื่อเชื่อมต่อระบบ</p></div></div><section className="angle-card"><div className="section-title-row"><div><span className="eyebrow">POSTURE DATA</span><h2>ผลวิเคราะห์ท่าทาง</h2></div><span className="pending-pill">รอข้อมูล</span></div><div className="angle-values"><div><span>CVA</span><strong>--<small>°</small></strong><p>องศาคอ</p></div><div className="angle-divider"/><div><span>HTA</span><strong>--<small>°</small></strong><p>องศาศีรษะ</p></div></div></section><p className="prototype-note"><span>ⓘ</span> การวิเคราะห์อัตโนมัติจะพร้อมเมื่อเชื่อมต่อกล้องและ AI backend</p></div>;
-}
-
-function PainPage({ score, result, onChoose, onSave, onContinue }) {
-  const [error, setError] = useState("");
-  function save() { if (score === null) { setError("เลือกระดับความปวดก่อนดำเนินการต่อ"); return; } setError(""); onSave(score); onContinue(); }
-  return <div className="screen-stack"><div className="screen-heading"><span className="eyebrow">STEP 1 OF 2 · NRS</span><h1>ระดับความปวด</h1><p>ประเมินความปวดคอของคุณในขณะนี้</p></div><section className="pain-scale-card"><div className="pain-score-display"><div><span>ระดับความปวดของคุณ</span><div className="pain-score-line"><strong>{score === null ? "—" : score}</strong><small>/ 10</small></div></div><div className={`pain-state pain-state--${score === null ? "empty" : score < 4 ? "low" : score < 7 ? "mid" : "high"}`}><NavIcon name="heart"/><span>{score === null ? "รอเลือกคะแนน" : painLabel(score)}</span></div></div><div className="pain-scale" role="group" aria-label="เลือกระดับความปวด 0 ถึง 10">{Array.from({ length: 11 }, (_, value) => <button type="button" key={value} aria-pressed={score === value} className={`pain-number${score === value ? " selected" : ""}`} onClick={() => { onChoose(value); setError(""); }}>{value}</button>)}</div><div className="pain-labels"><span><b>0</b> ไม่ปวดเลย</span><span>ปวดมากที่สุด <b>10</b></span></div><div className="pain-spectrum" style={{ "--pain-marker": `${score === null ? 0 : score * 10}%` }}><span/></div><p className="pain-hint">{score === null ? "แตะตัวเลขที่ตรงกับความรู้สึกของคุณ" : `คุณเลือก ${score} คะแนน · ${painLabel(score)}`}</p><button className="primary-action" onClick={save}>ยืนยันคะแนนและไปต่อ <span>→</span></button>{error && <p className="inline-error" role="alert">{error}</p>}{result && <div className="saved-state" role="status"><span>✓</span><div><strong>เลือกคะแนน NRS แล้ว</strong><p>ขั้นตอนถัดไปคือแบบประเมิน NDI</p></div></div>}</section><p className="prototype-note"><span>ⓘ</span> NRS เป็นขั้นตอนแรก คะแนนจะแสดงพร้อมผล NDI หลังตอบครบ</p></div>;
-}
-
-function AssessmentPage({ score, setScore, saveNrs, answers, setAnswers, step, setStep, result, nrsResult, onFinish, onRestart, onHome }) {
-  const [error, setError] = useState("");
-  const answeredCount = answers.filter((answer) => answer !== null).length;
-  const totalScore = answers.reduce((sum, answer) => sum + (answer ?? 0), 0);
-  const question = ndiQuestions[step];
-  function next() { if (answers[step] === null) { setError("เลือกคำตอบที่ใกล้เคียงกับคุณที่สุด"); return; } setError(""); if (step === ndiQuestions.length - 1) { onFinish(totalScore); setStep(ndiQuestions.length); } else setStep(step + 1); }
-  if (step < 0) return <PainPage score={score} result={nrsResult} onChoose={setScore} onSave={saveNrs} onContinue={() => setStep(0)} />;
-  if (result || step >= ndiQuestions.length) return <div className="screen-stack"><div className="screen-heading"><span className="eyebrow">ASSESSMENT COMPLETE</span><h1>ผลการประเมิน</h1><p>สรุปผลการประเมินของคุณ</p></div><section className="result-card"><div className="result-ring"><strong>{result?.score ?? totalScore}</strong><span>/ 50</span></div><span className="result-label">คะแนน NDI</span><h2>{getNdiInterpretation(result?.score ?? totalScore)}</h2><div className="combined-result"><div><span className="summary-dot dot-nrs"/><small>ระดับความปวด NRS</small><strong>{nrsResult ? `${nrsResult.score} / 10` : "ยังไม่ได้ประเมิน"}</strong></div><div><span className="summary-dot dot-ndi"/><small>แบบประเมิน NDI</small><strong>{result?.score ?? totalScore} / 50</strong></div></div><p className="result-explainer">คะแนน NRS และ NDI แสดงแยกกัน ไม่รวมเป็นคะแนนเดียว</p><div className="result-divider"/><div className="result-actions"><button className="primary-action" onClick={onHome}>กลับหน้าหลัก <span>→</span></button><button className="secondary-action" onClick={onRestart}>ทำแบบประเมินอีกครั้ง</button></div></section><p className="prototype-note"><span>ⓘ</span> ผลนี้เป็นตัวอย่างจากการทดลองใช้งาน ไม่ใช่การวินิจฉัยทางการแพทย์</p></div>;
-  return <div className="screen-stack assessment-screen"><div className="screen-heading"><span className="eyebrow">NECK DISABILITY INDEX</span><h1>แบบประเมิน NDI</h1><p>เลือกคำตอบที่ตรงกับอาการของคุณมากที่สุด</p></div><section className="assessment-progress"><div className="progress-meta"><span>คำถามที่ {step + 1} <i>จาก {ndiQuestions.length}</i></span><strong>{answeredCount * 10}%</strong></div><div className="progress-track"><div className="progress-fill" style={{ width: `${answeredCount / ndiQuestions.length * 100}%` }}/></div></section><section className="question-card"><span className="question-index">คำถาม {String(step + 1).padStart(2, "0")}</span><h2>{question.title}</h2>{question.note && <p className="question-note">{question.note}</p>}<div className="answer-list" role="group" aria-label={question.title}>{question.options.map((option, score) => <button type="button" aria-pressed={answers[step] === score} className={`answer-option${answers[step] === score ? " selected" : ""}`} key={option} onClick={() => { setAnswers((current) => current.map((answer, index) => index === step ? score : answer)); setError(""); }}><span className="answer-score">{score}</span><span className="answer-copy">{option}</span><span className="answer-check">✓</span></button>)}</div>{error && <p className="inline-error" role="alert">{error}</p>}<div className="question-actions"><button className="back-action" disabled={step === 0} onClick={() => { setError(""); setStep(step - 1); }}>ย้อนกลับ</button><button className="primary-action" onClick={next}>{step === ndiQuestions.length - 1 ? "ดูผลประเมิน" : "ข้อต่อไป"}<span>→</span></button></div></section><p className="prototype-note"><span>ⓘ</span> คะแนนสะสมจะยังไม่แสดงจนกว่าจะทำแบบประเมินครบ</p></div>;
-}
-
-function ProfilePage({ userName, nrsResult, ndiResult, onConsent }) {
-  return <div className="screen-stack">
-    <div className="screen-heading"><span className="eyebrow">YOUR SPACE</span><h1>โปรไฟล์</h1><p>พื้นที่ส่วนตัวสำหรับติดตามสุขภาพของคุณ</p></div>
-    <section className="profile-hero"><div className="profile-avatar">{userName?.[0] || "ล"}</div><div><strong>{userName || "ผู้ใช้งาน Lalah"}</strong><p>สมาชิก Lalah</p></div><span className="role-badge role-badge--user">ผู้ใช้</span></section>
-    <section className="profile-summary"><div className="section-title-row"><div><span className="eyebrow">THIS SESSION</span><h2>ผลทดลองล่าสุด</h2></div></div><div className="summary-line"><span><i className="summary-dot dot-nrs"/>ระดับความปวด NRS</span><strong>{nrsResult ? `${nrsResult.score} / 10` : "ยังไม่ได้ประเมิน"}</strong></div><div className="summary-line"><span><i className="summary-dot dot-ndi"/>แบบประเมิน NDI</span><strong>{ndiResult ? `${ndiResult.score} / 50` : "ยังไม่ได้ประเมิน"}</strong></div></section>
-    <button className="secondary-action" type="button" onClick={onConsent}>ความยินยอมให้ผู้เชี่ยวชาญเข้าถึงข้อมูล</button>
-    <LogoutButton />
-  </div>;
-}
-
-function ConsentPage({ onBack }) {
-  return <div className="screen-stack">
-    <div className="screen-heading"><h1>ความยินยอม</h1>
-      <p>คุณสามารถเลือกได้ว่าจะอนุญาตให้ผู้เชี่ยวชาญเข้าถึงข้อมูลสุขภาพของคุณหรือไม่</p>
-    </div>
-    <section className="profile-summary">การให้และถอนความยินยอมผ่านแอปอยู่ระหว่างเตรียมการ</section>
-    <button className="secondary-action" type="button" onClick={onBack}>กลับไปโปรไฟล์</button>
+    <LogoutButton confirm />
   </div>;
 }
 
@@ -282,5 +183,7 @@ function NavIcon({ name }) {
 }
 
 function painLabel(score) { if (score === 0) return "ไม่ปวดเลย"; if (score <= 3) return "ปวดเล็กน้อย"; if (score <= 6) return "ปวดปานกลาง"; if (score <= 9) return "ปวดมาก"; return "ปวดมากที่สุด"; }
+
+const assessmentLabels = { nrs: painLabel, ndi: getNdiInterpretation };
 
 export default App;

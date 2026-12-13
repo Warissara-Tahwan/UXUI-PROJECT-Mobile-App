@@ -86,11 +86,12 @@ export function AuthScreen() {
   </div>;
 }
 
-export function LogoutButton() {
+export function LogoutButton({ confirm = false }) {
   const { logout } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submitting = useRef(false);
+  const dialog = useRef(null);
 
   async function submit() {
     if (submitting.current) return;
@@ -108,9 +109,24 @@ export function LogoutButton() {
   }
 
   return <>
-    <button className="secondary-action" type="button" disabled={busy} onClick={submit}>
+    <button className={confirm ? "profile-menu-item profile-logout" : "secondary-action"} type="button" disabled={busy}
+      onClick={() => confirm ? dialog.current.showModal() : submit()}>
       {busy ? "กำลังออกจากระบบ…" : "ออกจากระบบ"}
     </button>
-    {error && <p className="inline-error" role="alert">{error}</p>}
+    {confirm ? <dialog className="logout-dialog" ref={dialog} aria-labelledby="logout-title"
+      onCancel={(event) => { if (submitting.current) event.preventDefault(); }}>
+      <div className="screen-stack">
+        <h2 id="logout-title">ออกจากระบบหรือไม่?</h2>
+        <p>คุณสามารถเข้าสู่ระบบอีกครั้งด้วยบัญชีเดิม</p>
+        {error && <p className="inline-error" role="alert">{error}</p>}
+        <div className="logout-actions">
+          <button className="secondary-action" type="button" disabled={busy}
+            onClick={() => { setError(""); dialog.current.close(); }}>ยกเลิก</button>
+          <button className="primary-action" type="button" disabled={busy} onClick={submit}>
+            {busy ? "กำลังออกจากระบบ…" : "ออกจากระบบ"}
+          </button>
+        </div>
+      </div>
+    </dialog> : error && <p className="inline-error" role="alert">{error}</p>}
   </>;
 }
