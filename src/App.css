@@ -1412,3 +1412,110 @@ button:focus-visible,[role="button"]:focus-visible,a:focus-visible { outline: 3p
   .app-shell button { transition: none; }
 }
 
+
+/* Assessment guides and account forms */
+.care-guide { font-size: 14px; line-height: 1.65; color: #405f58; display: flow-root; margin: 8px 0 14px; }
+.care-guide img { float: right; width: min(32%, 112px); margin-left: 8px; }
+.care-guide h2 { color: #224e44; font-size: 17px; line-height: 1.35; }
+.care-guide p { margin: 8px 0; }
+.care-guide small, .care-guide strong { display: block; margin-top: 8px; }
+.care-guide small { font-size: 12px; }
+.care-guide summary, .profile-summary > summary, .text-link { cursor: pointer; color: #206d5b; font-weight: 600; padding: 6px 0; }
+.text-link { background: transparent; border: 0; font-size: 14px; }
+.register-form { grid-template-columns: minmax(0,1fr); }
+.register-form .register-field { font-size: 14px; }
+.register-form .register-field input { min-width: 0; font-size: 16px; }
+.rule-pass { color: #157259; font-weight: 600; }
+.care-guide progress { display: block; width: 100%; accent-color: #16896c; }
+.otp-row { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 6px; }
+.otp-row input { min-width: 0; text-align: center; height: 50px; border: 1px solid #9dcabe; background: white; color: #224e44; border-radius: 12px; font-size: 21px; }
+.otp-row input:focus { outline: 2px solid #24876e; }
+.register-intro p { overflow-wrap: anywhere; }
+.trend-plane { height: 128px; }
+.score-bar { position: absolute; transform: translateX(-50%); border: none; padding: 0; background: #459e89; border-radius: 3px 3px 0 0; cursor: pointer; }
+.score-bar::before { content: ""; position: absolute; inset: -8px 0; }
+.score-bar[aria-pressed="true"] { background: #166656; outline: 1px solid #166656; }
+.score-bar::after { content: ""; position: absolute; bottom: 0; left: 0; width: 100%; border-bottom: 1px solid #166656; }
+
+.register-screen[data-mode="register"] .register-intro { padding-block: 4px; }
+.register-screen[data-mode="register"] .register-illustration { display: none; }
+.register-screen[data-mode="register"] .register-form { gap: 8px; }
+.register-screen[data-mode="register"] .text-link { justify-self: end; padding: 3px 0; }
+.signup-rules {
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  background: #f3faf7;
+  border: 1px solid #d6ebe3;
+  border-radius: 14px;
+  color: #36594f;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.signup-rules progress { width: 100%; height: 10px; accent-color: #16795c; margin-bottom: 4px; }
+.signup-rules span { display: inline-block; width: 18px; color: #818b91; font-weight: 700; }
+.signup-rules .rule-pass span { color: #137552; }
+
+.password-control { position: relative; min-width: 0; }
+.register-form .password-control input { padding-right: 50px; min-height: 46px; }
+.password-control button {
+  position: absolute; right: 1px; top: 1px; display: grid; place-items: center;
+  width: 44px; height: 44px; background: transparent; color: #395f54;
+  border: 0; border-radius: 12px; cursor: pointer;
+}
+.password-control button:focus-visible { outline: 2px solid #23775f; }
+.scene { display: block; max-width: 100%; height: auto; overflow: hidden; }
+.register-screen[data-mode] .register-intro { min-height: 0; padding: 16px; }
+.register-intro .scene { float: right; width: 23%; max-width: 78px; border-radius: 18px; margin-left: 8px; }
+.register-intro p { font-size: 13px; }
+.register-screen[data-mode="login"] .register-intro { text-align: center; padding-top: 0; background: #fdfbf9; }
+.register-screen[data-mode="login"] .scene { float: none; margin: 0 auto 12px; width: 100%; max-width: 360px; border-radius: 0 0 24px 24px; }
+.dashboard-art { position: absolute; width: 34%; top: 50%; right: 4%; transform: translateY(-50%); border-radius: 50%; }
+.hero-card .hero-content { padding-right: 38%; }
+.hero-card .hero-content h2 { font-size: clamp(18px, 5vw, 23px); }
+.desk-art { width: 70%; border-radius: 18px; }
+.care-guide .scene { float: right; width: min(25%, 78px); margin: 0 0 6px 10px; }
+.result-art, .no-data { width: 58px; margin: 0 auto 8px; }
+.angle-info { margin: 0; }
+.angle-info summary span:last-child { display: block; font-size: 13px; font-weight: 400; }
+.health-empty:has(.no-data) { text-align: center; }
+.no-data { mix-blend-mode: multiply; }
+
+.account-settings > h2 {
+  margin: 8px 0 6px 13px;
+  color: #526e64;
+  font-size: 13px;
+  font-weight: 500;
+}
+.account-settings > details {
+  border: 1px solid #e4ece8;
+  border-radius: 13px;
+  background: #fff;
+}
+.account-settings > details > summary {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 50px;
+  padding: 9px 13px;
+  list-style: none;
+  border-radius: 13px;
+  color: #384f48;
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.account-settings summary::-webkit-details-marker { display: none; }
+.account-settings summary:active { background: #f3f7f5; }
+.account-settings summary:focus-visible { outline: 2px solid #39836f; }
+.account-settings summary svg {
+  flex: none;
+  fill: none;
+  stroke: #677a73;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.account-settings summary svg:last-child { margin-left: auto; }
+.account-settings details[open] > summary svg:last-child { transform: rotate(90deg); }
+.account-settings .register-screen { padding: 4px 13px 14px; }

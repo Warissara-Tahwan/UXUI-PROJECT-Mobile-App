@@ -1,6 +1,6 @@
 import React from "react";
 import UserWorkspace from "./components/UserWorkspace.jsx";
-import { AuthScreen, LogoutButton } from "./components/AuthScreens.jsx";
+import { AuthScreen, ChangePassword, LogoutButton } from "./components/AuthScreens.jsx";
 import { useAuth } from "./contexts/AuthContext.jsx";
 import "./App.css";
 
@@ -165,6 +165,7 @@ function StaffDashboard({ role }) {
     <section className="profile-summary">
       {isExpert ? "หน้ารายชื่อผู้ใช้ที่ให้ความยินยอมอยู่ระหว่างเตรียมการ" : "เครื่องมือจัดการระบบอยู่ระหว่างเตรียมการ"}
     </section>
+    <ChangePassword/>
     <LogoutButton confirm />
   </div>;
 }

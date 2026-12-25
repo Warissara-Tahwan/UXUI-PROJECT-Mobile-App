@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "vite";
+
+test("Lalah signup, verification, profile and login with intercepted HTTP", async (t) => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom" });
+  t.after(() => server.close());
+  const email = "test@example.invalid";
+  const input = { email, password: "Lalah2026!", fullName: "Test", role: "admin" };
+  const pending = { id: "test", email, identities: [{}] };
+  const user = { ...pending, email_confirmed_at: new Date().toISOString() };
+  const session = { user, access_token: "test", refresh_token: "test", expires_in: 3600, token_type: "bearer" };
+  const queue = [];
+  function expectRequest(path, response, fields = {}, status = 200) {
+    queue.push({ path, response, fields, status });
+  }
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const next = queue.shift();
+    const path = new URL(url).pathname.split("/").pop();
+    requests.push(path);
+    assert.equal(path, next?.path);
+    const body = JSON.parse(options.body || "{}");
+    for (const [key, value] of Object.entries(next.fields)) assert.deepEqual(body[key], value);
+    return Response.json(next.response, { status: next.status, headers: { "X-Supabase-Api-Version": "2024-01-01" } });
+  });
+  const auth = await server.ssrLoadModule("/src/lib/auth.js");
+  expectRequest("signup", pending, { email, password: input.password, data: { full_name: "Test" } });
+  assert.deepEqual(await auth.registerUser(input), { confirmed: false });
+  assert.equal(await auth.getSession(), null);
+  expectRequest("resend", {}, { type: "signup", email });
+  await auth.resendSignup(email);
+  await assert.rejects(auth.verifySignup(email, "12345"));
+  expectRequest("verify", { code: "otp_expired", msg: "Expired" }, { type: "email" }, 403);
+  await assert.rejects(auth.verifySignup(email, "000000"), { code: "otp_expired" });
+  assert.equal(await auth.getSession(), null);
+  expectRequest("verify", session, { type: "email", email, token: "012345" });
+  assert.equal(await auth.verifySignup(email, "012345"), true);
+  assert.equal((await auth.getSession()).user.id, user.id);
+  const signal = new AbortController().signal;
+  expectRequest("user", pending);
+  await assert.rejects(auth.getUserProfile(user.id, signal), /Unverified/);
+  expectRequest("user", user);
+  expectRequest("profiles", [{ id: user.id, role: "user" }]);
+  assert.equal((await auth.getUserProfile(user.id, signal)).role, "user");
+  expectRequest("logout", {});
+  await auth.logoutUser();
+  expectRequest("token", { code: "email_not_confirmed", msg: "Unconfirmed" }, {}, 400);
+  await assert.rejects(auth.loginUser(input), { code: "email_not_confirmed" });
+  assert.equal(await auth.getSession(), null);
+  expectRequest("signup", session);
+  expectRequest("logout", {});
+  assert.deepEqual(await auth.registerUser(input), { confirmed: true });
+  assert.equal(await auth.getSession(), null);
+  expectRequest("token", session);
+  await auth.loginUser(input);
+  assert.equal((await auth.getSession()).user.id, user.id);
+  assert.equal(queue.length, 0);
+  assert.equal(requests.length, 12);
+});

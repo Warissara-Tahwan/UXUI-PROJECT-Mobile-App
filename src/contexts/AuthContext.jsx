@@ -22,7 +22,8 @@ export function AuthProvider({ children }) {
     let receivedEvent = false;
     let sessionTimer;
 
-    function applySession(nextSession) {
+    function applySession(candidate) {
+      const nextSession = candidate?.user?.email_confirmed_at ? candidate : null;
       if (!active) return;
       clearTimeout(sessionTimer);
       setAuth((previous) => {

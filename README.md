@@ -211,6 +211,46 @@ cd ..
 - ไฟล์ใน `supabase/review/` ไม่ครอบคลุมการสร้างฐานข้อมูลทั้งระบบ การติดตั้งใหม่ต้องตรวจความพร้อมของ Supabase แยกต่างหาก
 - `package.json` ยังไม่มีสคริปต์ `test` จึงต้องตรวจขั้นตอนใช้งานและสิทธิ์เข้าถึงเพิ่มเติม
 
-## 17. Last Updated
+## 17. Assessment UI และ Data Visualization
 
-14 ธันวาคม 2569 (2026-12-14)
+เลือกทำแบบประเมินแยกกันได้ ภาพ SVG อยู่ใน src/assets และแสดงคำแนะนำผ่าน React ใช้ประเมินเบื้องต้นเท่านั้น
+
+- Numerical Rating Scale (NRS) วัดความปวดขณะประเมิน 0–10 คะแนน
+- Neck Disability Index (NDI) วัดผลกระทบต่อกิจวัตร 10 ข้อ ข้อละ 0–5 รวม 0–50 คะแนนดิบ ใช้คำถามและการบันทึกเดิม
+- Dashboard แยกกราฟแท่งตามครั้งของแต่ละแบบ เลือกช่วง 7 วัน 30 วัน หรือทั้งหมดที่โหลดมา แตะกราฟหรือเลือกรายการเพื่อดูวันเวลาไทยและค่า รวมถึงกรณีแท่งซ้อนชิดกัน
+- Dashboard และ Monitoring แสดงกราฟเส้นตามเวลาของ Craniovertebral Angle (CVA) และ Head Tilt Angle (HTA) หน่วยองศา จาก posture_measurements เท่านั้น
+- CVA อธิบายแนว C7–Tragus เทียบแนวนอน ส่วน HTA อธิบายการเอียงหรือก้มเงยโดยทั่วไป ต้องให้ทีมวัดยืนยันจุดอ้างอิง ทิศทาง และสูตรจริงก่อนใช้ตีความ ยังไม่มีข้อมูลจำแนกระยะเวลาท่าถูกหรือผิดสำหรับกราฟสัดส่วน
+
+## 18. Email Verification และ Password Security
+
+ทดสอบด้วย `node --test tests/auth-flow.test.mjs` โดยใช้ SDK จริงและจำลอง HTTP ไม่มีการส่งอีเมลหรือเขียนฐานข้อมูล
+
+ใช้ supabase-js 2.120.0 สมัครด้วย signUp ส่งเฉพาะ full_name ใน metadata จากนั้น verifyOtp แบบ email สำหรับ PIN สมัคร 6 หลัก หรือ resend แบบ signup หลัง 60 วินาที ผู้ใช้ที่ปิดหน้าจอไปแล้วให้เข้าสู่ระบบเพื่อกลับไปยืนยัน หาก Supabase แจ้ง email_not_confirmed แอปจะแสดงหน้ากรอกรหัสอีกครั้ง
+
+แอปรับ session ที่มี email_confirmed_at เท่านั้น ตรวจ getUser กับเซิร์ฟเวอร์ก่อนอ่านโปรไฟล์และตรวจบทบาท หาก signUp คืนบัญชียืนยันแล้ว แอปจะให้เข้าสู่ระบบใหม่ การสมัครและการกู้บัญชีใช้ client ชั่วคราวในหน่วยความจำ การรีเซ็ตใช้ resetPasswordForEmail แล้ว verifyOtp แบบ recovery และ updateUser จากนั้นเข้าสู่ระบบใหม่ เปลี่ยนรหัสผ่านในโปรไฟล์หรือหน้าหลักเจ้าหน้าที่ได้ หากต้องยืนยันตัวตนซ้ำให้ออกจากระบบแล้วเข้าใหม่
+
+### ตั้งค่า Supabase Dashboard ในโปรเจกต์เดิมก่อนเปิดรับสมัคร
+
+1. Authentication → Sign In / Providers → เปิด Allow new users to sign up และ **Confirm email** เปิด Email provider แล้ว Save หากปิด Confirm email ระบบอาจยืนยันบัญชีอัตโนมัติ แม้แอปปฏิเสธ session ตอนสมัครก็ป้องกันการ login ภายหลังไม่ได้
+2. ใน Email provider ตั้ง Minimum password length เป็น 10 และ Password requirements เป็นตัวพิมพ์เล็ก พิมพ์ใหญ่ ตัวเลข และสัญลักษณ์ครบทั้งสี่กลุ่ม ตั้ง Email OTP Length เป็น 6 และ Email OTP Expiration 600 วินาที แล้ว Save ตรวจผลด้วยการทดสอบกับ Auth จริง ช่องยืนยันตรงกันตรวจในแอปเท่านั้น ยังไม่ทราบแผนของโครงการ ฟีเจอร์ตรวจรหัสผ่านรั่วต้องใช้ [Pro ขึ้นไป](https://supabase.com/docs/guides/auth/password-security)
+3. Authentication → Emails → Templates → Confirm signup ตั้งหัวข้อ “ยืนยันอีเมล Lalah” และ Reset password ตั้งหัวข้อ “รีเซ็ตรหัสผ่าน Lalah” ลบลิงก์ยืนยันเดิมออก ใช้ [เทมเพลตสมัครสมาชิก](supabase/templates/confirm-signup.html) ใน Confirm signup และ HTML ด้านล่างใน Reset passwordแล้ว Save ทีละรายการ ดู [Email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+
+```html
+<p>รหัสยืนยันของคุณสำหรับ Lalah</p>
+<h2>{{ .Token }}</h2>
+<p>อย่าเปิดเผยรหัสนี้ หากคุณไม่ได้ส่งคำขอ โปรดละเว้นอีเมลนี้</p>
+```
+
+4. Authentication → Emails → SMTP Settings → Enable Custom SMTP ใส่ Sender email จากโดเมนที่ยืนยันแล้ว Sender name เป็น Lalah ใส่ Host, Port, Username และ Password ตามผู้ให้บริการ กำหนด Minimum interval 60 วินาที บันทึกและตรวจ SPF/DKIM ตามผู้ให้บริการ เก็บข้อมูลลับใน Dashboard เท่านั้น [SMTP เริ่มต้น](https://supabase.com/docs/guides/auth/auth-smtp) จำกัดผู้รับในทีมและขณะจัดทำเอกสารจำกัด 2 ฉบับต่อชั่วโมง
+5. Authentication → Rate Limits ตรวจโควตาส่งอีเมลและตรวจ OTP ให้เหมาะกับจำนวนผู้ใช้ ตรวจ [ช่วงรอส่งซ้ำ](https://supabase.com/docs/guides/auth/rate-limits) ให้ตรงกับ UI แล้วทดสอบกล่องรับจริงและ Authentication → Logs
+6. ตรวจ trigger สร้าง profiles ใน Database ให้ใช้ id จาก auth.users เป็นคีย์ไม่ซ้ำ กำหนด role เป็น user เสมอโดยไม่เชื่อ role จาก metadata ตรวจสิทธิ์ระดับคอลัมน์และ RLS ว่าผู้ใช้แก้ role เองไม่ได้ และ Expert อ่านข้อมูลได้เฉพาะเมื่อมี consent ตรวจว่าหลังยืนยันมีเพียงหนึ่งโปรไฟล์ แอปไม่ insert โปรไฟล์และไม่มี migration ใหม่
+
+## 19. Team Development Setup และสถานะล่าสุด
+
+ทำตามข้อ 9–13 ใช้ npm ci กับ lockfile เดิม ตั้งค่า .env.local ตามข้อ 11 แล้ว npm run dev และ npm run build ก่อนส่งงาน ตรวจตัวแปรเดียวกันใน Vercel และทดสอบ npx cap sync android กับ Android Studio บนเครื่องพัฒนา
+
+ตรวจ build, เงื่อนไขรหัสผ่าน และ HTML ของกราฟกับรายการประเมินแล้ว ยังไม่ได้ตรวจหน้าเว็บแบบโต้ตอบหรืออุปกรณ์จริง ก่อนเผยแพร่ให้ทดสอบ OTP ถูก ผิด หมดอายุ ส่งซ้ำ การกู้บัญชี เปลี่ยนรหัสผ่าน บัญชีเดิม ทั้งสามบทบาท RLS และการถอน consent กับระบบจริง รวมทั้งตรวจผลบันทึก NRS และ NDI แยกกัน ตรวจ public Auth settings ผ่าน development และ production ในเครื่องแล้ว เปิด Email และการสมัคร ปิด autoconfirm ยังไม่ได้ยืนยันเทมเพลตใน Dashboard หรือการส่งอีเมลจริง
+
+## 20. Last Updated
+
+25 ธันวาคม 2569 (2026-12-25)

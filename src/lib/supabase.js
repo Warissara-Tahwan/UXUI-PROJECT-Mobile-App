@@ -12,3 +12,10 @@ export const supabase = createClient(
   supabaseUrl,
   supabaseKey
 );
+
+// Keep signup and recovery sessions out of the main app until the user signs in again.
+export function temporaryClient(purpose) {
+  return createClient(supabaseUrl, supabaseKey, {
+    auth: { storageKey: "lalah-" + purpose, persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}

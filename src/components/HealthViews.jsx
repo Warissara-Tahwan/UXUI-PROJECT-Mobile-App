@@ -1,3 +1,4 @@
+import Illustration from "./Illustration.jsx";
 import React, { useState } from "react";
 
 export const metrics = {
@@ -25,10 +26,10 @@ export function DataState({ status, onRetry, empty }) {
     <p role="alert">{status.error}</p>
     <button type="button" className="secondary-action" onClick={onRetry}>ลองใหม่</button>
   </div>;
-  return <p className="health-empty">{empty}</p>;
+  return <div className="health-empty"><Illustration scene="rest" className="no-data"/>{empty}</div>;
 }
 
-function TrendChart({ label, status, days, onRetry, field = "score", limit, unit, level }) {
+export function TrendChart({ label, status, days, onRetry, field = "score", limit, unit, level }) {
   const [selected, setSelected] = useState(null);
   const records = inPeriod(status.records, days).filter((row) => row[field] != null).reverse();
   const latest = records.at(-1);
@@ -38,26 +39,29 @@ function TrendChart({ label, status, days, onRetry, field = "score", limit, unit
   const firstTime = Date.parse(records[0]?.createdAt);
   const lastTime = Date.parse(latest?.createdAt);
   const points = records.map((row, index) => {
-    const fraction = lastTime === firstTime
+    const fraction = limit ? (index + 0.5) / records.length : lastTime === firstTime
       ? (records.length === 1 ? 0.5 : index / (records.length - 1))
       : (Date.parse(row.createdAt) - firstTime) / (lastTime - firstTime);
-    return { row, x: 12 + fraction * 276, y: 104 - (row[field] - scale.low) * 94 / (scale.high - scale.low) };
+    return { row, x: limit ? fraction * 300 : 12 + fraction * 276, y: 104 - (row[field] - scale.low) * 94 / (scale.high - scale.low) };
   });
   const active = points.find(({ row }) => row.id === selected)?.row ?? latest;
 
   return <section className="profile-summary trend-card">
     <div className="section-title-row"><h3>{label}</h3>{latest && <strong>{latest[field]} {unit}</strong>}</div>
+    {!limit && <AngleInfo field={field}/>}
     {latest ? <>
+      <small>{unit} · {limit ? "เรียงตามครั้งที่ประเมิน" : "ตามเวลาที่วัด"}</small>
       {level && <p className="trend-level">{latest.interpretation || level(latest[field])}</p>}
       <div className="trend-plot">
-        <div className="trend-y" aria-hidden="true"><span>{scale.high}</span><span>{scale.low}</span></div>
+        <div className="trend-y" aria-hidden="true"><span>{scale.high}</span><span>{Number(((scale.high+scale.low)/2).toFixed(1))}</span><span>{scale.low}</span></div>
         <div className="trend-plane">
           <svg viewBox="0 0 300 114" preserveAspectRatio="none" aria-hidden="true">
             <path d="M0 10H300 M0 57H300 M0 104H300" className="trend-grid"/>
-            <polyline points={points.map(({ x, y }) => `${x},${y}`).join(" ")} className="trend-line"/>
+            {!limit && <polyline points={points.map(({ x, y }) => `${x},${y}`).join(" ")} className="trend-line"/>}
           </svg>
           {points.map(({ row, x, y }) => <button type="button" key={row.id}
-            className="trend-point" style={{ left: `${x / 3}%`, top: `${y / 1.14}%` }}
+            className={limit ? "score-bar" : "trend-point"} style={{
+              ...(limit && { width: Math.min(32, 210 / records.length) / 3 + "%", height: (104-y)/1.14 + "%" }), left: `${x / 3}%`, top: `${y / 1.14}%` }}
             aria-label={`${formatDate(row.createdAt)} · ${row[field]} ${unit}`}
             aria-pressed={row.id === active.id}
             onFocus={() => setSelected(row.id)} onMouseEnter={() => setSelected(row.id)} onClick={() => setSelected(row.id)} />)}
@@ -90,8 +94,8 @@ export function Trends({ health, onRetry, labels }) {
     </div>
     {Object.entries(metrics).map(([type, metric]) => <TrendChart key={type} label={metric.label}
       status={health[type]} days={days} limit={metric.max} unit="คะแนน" level={labels[type]} onRetry={onRetry}/>)}
-    <TrendChart label="มุมคอ CVA" status={health.posture} days={days} field="cva" unit="องศา" onRetry={onRetry}/>
-    <TrendChart label="มุมศีรษะ HTA" status={health.posture} days={days} field="hta" unit="องศา" onRetry={onRetry}/>
+    <TrendChart label="มุมคอ CVA" status={health.posture} days={days} field="cva" unit="°" onRetry={onRetry}/>
+    <TrendChart label="มุมศีรษะ HTA" status={health.posture} days={days} field="hta" unit="°" onRetry={onRetry}/>
   </section>;
 }
 
@@ -109,4 +113,18 @@ export function History({ health, labels, onRetry, limit, onOpen }) {
     {(!history.length || status.loading || status.error) && <DataState status={status} onRetry={onRetry} empty="ผลประเมินที่บันทึกแล้วจะปรากฏที่นี่" />}
     {onOpen && <button type="button" className="secondary-action" onClick={onOpen}>ดูประวัติทั้งหมด ›</button>}
   </section>;
+}
+
+function AngleInfo({ field }) {
+  const cva = field === "cva";
+  return <details className="care-guide angle-info">
+    <summary><span aria-hidden="true">ⓘ </span>
+      {cva ? "มุมกะโหลกศีรษะและกระดูกสันหลังส่วนคอ" : "มุมเอียงของศีรษะ"}
+      <span>{cva ? "Craniovertebral Angle (CVA)" : "Head Tilt Angle (HTA)"} · องศา (°)</span>
+    </summary>
+    <p>{cva
+      ? "วัดระหว่างเส้นแนวนอนผ่านกระดูกสันหลังส่วนคอข้อที่ 7 (C7) กับเส้นจาก C7 ไปยังปุ่มกระดูกอ่อนหน้ารูหู (Tragus) โดยทั่วไปค่า CVA ที่ลดลงสัมพันธ์กับศีรษะที่ยื่นไปข้างหน้ามากขึ้น"
+      : "แสดงการเอียงของศีรษะเทียบกับแนวอ้างอิงตามวิธีวัด ใช้ประกอบการวิเคราะห์ท่าทางศีรษะและคอขณะใช้อุปกรณ์อิเล็กทรอนิกส์ จุดวัดและแนวอ้างอิงของโครงการยังรอการยืนยัน"}</p>
+    <small>ค่ามุมเพียงอย่างเดียวใช้วินิจฉัยโรคไม่ได้</small>
+  </details>;
 }

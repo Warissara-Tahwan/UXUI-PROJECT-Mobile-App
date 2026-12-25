@@ -1,6 +1,8 @@
+import Illustration from "./Illustration.jsx";
+import { TrendChart } from "./HealthViews.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import AssessmentFlow from "./AssessmentFlow.jsx";
-import { LogoutButton } from "./AuthScreens.jsx";
+import { ChangePassword, LogoutButton } from "./AuthScreens.jsx";
 import { DataState, formatDate, History, Trends } from "./HealthViews.jsx";
 import { PersonalHealthCard, PersonalHealthForm } from "./PersonalHealth.jsx";
 import { useAuth } from "../contexts/AuthContext.jsx";
@@ -150,7 +152,7 @@ function Dashboard({ name, health, personal, labels, onRetry, navigate, start, I
     <section className="hero-card"><div className="hero-orb hero-orb--one"/><div className="hero-orb hero-orb--two"/>
       <div className="hero-content"><h2>เริ่มต้นจาก<br/>การใส่ใจตัวเอง</h2><p>เช็กระดับความปวดและติดตามอาการของคุณ</p>
         <button className="hero-button" type="button" onClick={start}>เริ่มประเมิน <span>→</span></button></div>
-      <div className="hero-art" aria-hidden="true"><div className="hero-ring"/><div className="hero-person"><span className="person-head"/><span className="person-neck"/><span className="person-body"/><span className="person-arm"/></div><span className="sparkle sparkle-one">✳</span><span className="sparkle sparkle-two">✦</span></div>
+      <Illustration scene="work" className="dashboard-art"/>
     </section>
     <div className="section-title-row"><h2>สุขภาพล่าสุด</h2></div>
     <section className="checkin-grid">
@@ -184,17 +186,18 @@ function Monitoring({ status, onRetry, Icon }) {
     <div className="screen-heading"><h1>ติดตามท่าทางคอ</h1><p>สถานะกล้องและประวัติการวัดมุม</p></div>
     <section className="camera-preview">
       <div className="camera-grid"/><div className="camera-status"><span className="status-dot"/>ยังไม่เชื่อมต่อกล้อง</div>
-      <div className="camera-lens" aria-hidden="true"><span/></div><div className="camera-caption"><span>Tapo C210</span><span>ยังไม่มีภาพจากกล้อง</span></div>
+      <Illustration scene="desk" className="desk-art"/><div className="camera-caption"><span>Tapo C210</span><span>ยังไม่มีภาพจากกล้อง</span></div>
     </section>
     <div className="connection-card"><span className="connection-icon"><Icon name="activity"/></span>
       <div><strong>กล้อง Tapo C210</strong><p>การรับภาพและวิเคราะห์ท่าทางอัตโนมัติอยู่ระหว่างเตรียมการ</p></div>
     </div>
     <section className="angle-card"><div className="section-title-row"><h2>มุมที่วัดล่าสุด</h2></div>
       <div className="angle-values">
-        <div><strong><AngleValue field="cva" status={status}/></strong><p>มุมคอ</p></div><div className="angle-divider"/>
-        <div><strong><AngleValue field="hta" status={status}/></strong><p>มุมศีรษะ</p></div>
+        <div><strong><AngleValue field="cva" status={status}/></strong><p>ท่าทางศีรษะยื่นไปด้านหน้า</p></div><div className="angle-divider"/>
+        <div><strong><AngleValue field="hta" status={status}/></strong><p>มุมเอียงของศีรษะ</p></div>
       </div>
     </section>
+    {["cva","hta"].map(field => <TrendChart key={field} field={field} label={"แนวโน้ม " + field.toUpperCase()} status={status} unit="°" onRetry={onRetry}/>)}
     <section className="profile-summary health-history">
       <div className="section-title-row"><h2>ประวัติการติดตามล่าสุด</h2></div>
       {readings.slice(0, 10).map(({ id, createdAt, cva, hta }) => <article key={id}>
@@ -222,7 +225,8 @@ function Profile({ name, health, personal, navigate, Icon }) {
         .map(([page, title, icon]) => <button key={page} className="profile-menu-item" type="button" onClick={() => navigate(page)}>
           <Icon name={icon}/><strong>{title}</strong><span aria-hidden="true">›</span>
         </button>)}
-      <LogoutButton confirm/>
+      <ChangePassword/>
+    <LogoutButton confirm/>
     </div>
   </div>;
 }

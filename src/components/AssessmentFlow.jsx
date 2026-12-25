@@ -1,9 +1,10 @@
+import Illustration from "./Illustration.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { formatDate, metrics } from "./HealthViews.jsx";
 import { healthError, saveNdi, saveNrs } from "../lib/health.js";
 
 export default function AssessmentFlow({ userId, questions, labels, onHome, onSaved, icon }) {
-  const [step, setStep] = useState(-1);
+  const [step, setStep] = useState(-2);
   const [score, setScore] = useState(null);
   const [answers, setAnswers] = useState(() => questions.map(() => null));
   const [result, setResult] = useState(null);
@@ -65,7 +66,7 @@ export default function AssessmentFlow({ userId, questions, labels, onHome, onSa
     return <div className="screen-stack">
       <div className="screen-heading"><h1>บันทึกผลประเมินเรียบร้อยแล้ว</h1></div>
       <section className="result-card">
-        <div className="saved-check" aria-hidden="true">✓</div>
+        <Illustration scene="saved" className="result-art"/>
         <div className="result-ring"><strong>{savedScore}</strong><span>/ {metrics[type].max}</span></div>
         <p className="result-label">{metrics[type].label}</p>
         <h2>{result.interpretation || labels[type](savedScore)}</h2>
@@ -82,8 +83,17 @@ export default function AssessmentFlow({ userId, questions, labels, onHome, onSa
     </div>;
   }
 
+  if (step === -2) return <div className="screen-stack">
+    <h1>เลือกแบบประเมิน</h1>
+    {["nrs", "ndi"].map(type => <section key={type} className="profile-summary">
+      <Guide pain={type === "nrs"}/>
+      <button className="primary-action" onClick={() => restart(type)}>เริ่มประเมิน {type.toUpperCase()} →</button>
+    </section>)}
+  </div>;
+
   if (step === -1) return <div className="screen-stack">
-    <div className="screen-heading"><h1>ระดับความปวด NRS</h1><p>ขั้นตอนที่ 1 จาก 2 ประเมินความปวดคอของคุณในขณะนี้</p></div>
+    <button className="text-link" disabled={busy} onClick={() => moveTo(-2)}>‹ เลือกแบบประเมิน</button>
+    <Guide pain/>
     <section className="pain-scale-card" aria-busy={busy}>
       <div className="pain-score-display">
         <div><span>คะแนนที่เลือก</span><div className="pain-score-line"><strong>{score ?? "—"}</strong><small>/ 10</small></div></div>
@@ -109,7 +119,7 @@ export default function AssessmentFlow({ userId, questions, labels, onHome, onSa
   const answeredCount = answers.filter((answer) => answer !== null).length;
   const last = step === questions.length - 1;
   return <div className="screen-stack assessment-screen">
-    <div className="screen-heading"><h1>แบบประเมิน NDI</h1><p>ขั้นตอนที่ 2 จาก 2 เลือกคำตอบที่ตรงกับอาการของคุณมากที่สุด</p></div>
+    {step === 0 ? <Guide/> : <h1>แบบประเมิน NDI</h1>}
     <section className="assessment-progress">
       <div className="progress-meta"><span>คำถามที่ {step + 1} จาก {questions.length}</span><strong>ตอบแล้ว {answeredCount}/{questions.length}</strong></div>
       <progress className="ndi-progress" value={answeredCount} max={questions.length} aria-label="จำนวนข้อที่ตอบแล้ว"/>
@@ -126,7 +136,7 @@ export default function AssessmentFlow({ userId, questions, labels, onHome, onSa
       </div>
       {error && <p className="inline-error" role="alert">{error}</p>}
       <div className="question-actions">
-        <button type="button" className="back-action" disabled={step === 0 || busy} onClick={() => moveTo(step - 1)}>ย้อนกลับ</button>
+        <button type="button" className="back-action" disabled={busy} onClick={() => moveTo(step ? step - 1 : -2)}>ย้อนกลับ</button>
         <button type="button" className="primary-action"
           disabled={busy || answers[step] === null || (last && answeredCount !== questions.length)}
           onClick={() => last ? save("ndi") : moveTo(step + 1)}>
@@ -134,5 +144,19 @@ export default function AssessmentFlow({ userId, questions, labels, onHome, onSa
         </button>
       </div>
     </section>
+  </div>;
+}
+
+function Guide({ pain }) {
+  return <div className="care-guide">
+    <Illustration scene={pain ? "activity" : "checklist"}/>
+    <h2>{pain ? "Numerical Rating Scale (NRS)" : "Neck Disability Index (NDI)"}</h2>
+    <p>{pain ? "มาตรวัดระดับความรุนแรงของอาการปวด โดยให้ผู้ใช้งานประเมินความรู้สึกปวดของตนเองเป็นคะแนนตั้งแต่ 0–10 เพื่อใช้ติดตามการเปลี่ยนแปลงของอาการปวดในแต่ละช่วงเวลา" : "แบบประเมินความบกพร่องในการดำเนินชีวิตที่เกี่ยวข้องกับอาการปวดคอ ประกอบด้วยคำถาม 10 ข้อ ครอบคลุมผลกระทบของอาการปวดคอต่อการทำกิจกรรมต่าง ๆ ในชีวิตประจำวัน เช่น การดูแลตนเอง การอ่านหนังสือ การทำงาน และการนอนหลับ"}</p>
+    <details><summary>ⓘ วิธีอ่านคะแนน</summary>
+      {pain ? <p>0 หมายถึง ไม่มีอาการปวด<br/>10 หมายถึง ปวดรุนแรงที่สุดเท่าที่จินตนาการได้</p> :
+        <p>10 ข้อ ข้อละ 0–5 คะแนน รวมเต็ม 50 คะแนนเมื่อประเมินครบทุกข้อ คะแนนที่สูงขึ้นสะท้อนถึงความบกพร่องที่เกี่ยวข้องกับอาการปวดคอมากขึ้น</p>}
+    </details>
+    <strong>{pain ? "เลือกระดับคะแนนที่ตรงกับความรุนแรงของอาการปวดที่คุณรู้สึกในขณะนี้มากที่สุด" : "เลือกคำตอบที่ตรงกับอาการและความสามารถในการทำกิจกรรมของคุณมากที่สุดในแต่ละข้อ"}</strong>
+    <small>ใช้ประเมินและติดตามอาการเบื้องต้น ไม่ใช่การวินิจฉัยโรค</small>
   </div>;
 }
